@@ -1,0 +1,25 @@
+services:
+  admin:
+    build: ./backend
+    ports:
+      - "4000:4000"
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    ports:
+      - "9901:9901"
+      - "10000:10000"
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1
+    ports:
+      - "5556:5556"
+    volumes:
+      - ./dex-config.yaml:/etc/dex/config.yaml:ro
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: mydb
+    ports:
+      - "5432:5432"
