@@ -15,10 +15,11 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// fakeRepo is an in-memory session.Repository that counts what is created.
+// fakeRepo is an in-memory session.Repository that counts creates and touches.
 type fakeRepo struct {
 	sessions map[string]*session.Session
 	created  int
+	touched  int
 }
 
 func (f *fakeRepo) FindSession(id string, now time.Time) (*session.Session, error) {
@@ -37,6 +38,7 @@ func (f *fakeRepo) CreateSession(s *session.Session) error {
 }
 
 func (f *fakeRepo) TouchSession(id string, expiresAt time.Time, c session.Client) error {
+	f.touched++
 	f.sessions[id].ExpiresAt = expiresAt
 	f.sessions[id].Client = c
 	return nil
@@ -109,12 +111,15 @@ func TestRequireSignInPassesPrincipalAndRefreshesCookie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
+	value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	rec := serve(h, value)
+	if repo.touched != 1 {
+		t.Fatalf("touched the session %d times, want once", repo.touched)
+	}
 	if rec.Code != http.StatusOK || rec.Body.String() != "user-1" {
 		t.Fatalf("got %d %q, want 200 user-1", rec.Code, rec.Body.String())
 	}
@@ -149,7 +154,7 @@ func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
+	value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,6 +162,9 @@ func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
 	assertClearsCookie(t, logout(h, value))
 	if len(repo.sessions) != 0 {
 		t.Fatalf("%d sessions left, want none", len(repo.sessions))
+	}
+	if repo.touched != 0 {
+		t.Fatalf("touched the session %d times on logout, want none", repo.touched)
 	}
 }
 
@@ -178,7 +186,7 @@ func TestFindLogsWhenClientChangesOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"},
+	value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"},
 		session.Client{IP: "192.0.2.1", UserAgent: "Browser/1"})
 	if err != nil {
 		t.Fatal(err)

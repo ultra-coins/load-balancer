@@ -18,37 +18,44 @@ func clientOf(r *http.Request) session.Client {
 	return session.Client{IP: c.IP, UserAgent: c.UserAgent}
 }
 
-// find returns the live session for this browser, or nil, and extends its TTL.
-// A session used from a different address or browser than last time is logged.
+// find returns the live session for this browser, or nil.
 func (h *Handler) find(r *http.Request) (*session.Session, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, nil
 	}
-	cl := clientOf(r)
-	s, changed, err := h.sessions.Find(c.Value, cl)
+	s, err := h.sessions.Find(c.Value)
 	if errors.Is(err, session.ErrNotFound) {
 		return nil, nil
 	}
+	return s, err
+}
+
+// keepAlive extends the session and its cookie by a TTL. A session used from a
+// different address or browser than last time is logged.
+func (h *Handler) keepAlive(w http.ResponseWriter, r *http.Request, s *session.Session) error {
+	cl := clientOf(r)
+	changed, err := h.sessions.Touch(s, cl)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if changed != nil {
 		log.Printf("session used from a different client: session=%.8s subject=%q ip=%q->%q user_agent=%q->%q",
 			s.ID, s.Subject, changed.IP, cl.IP, changed.UserAgent, cl.UserAgent)
 	}
-	return s, nil
+	h.refreshCookie(w, r)
+	return nil
 }
 
-// findOrCreate is find, creating a session for a browser that has none.
+// findOrCreate is find, creating a session for a browser that has none. An
+// existing session is kept alive.
 func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
 	s, err := h.find(r)
 	if err != nil {
 		return nil, err
 	}
 	if s != nil {
-		h.refreshCookie(w, r)
-		return s, nil
+		return s, h.keepAlive(w, r, s)
 	}
 	s, value, err := h.sessions.Create(clientOf(r))
 	if err != nil {

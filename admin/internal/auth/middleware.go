@@ -29,7 +29,9 @@ func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 		if sess == nil || !sess.SignedIn() {
 			return httpx.Errorf(http.StatusUnauthorized, "not signed in")
 		}
-		h.refreshCookie(w, r)
+		if err := h.keepAlive(w, r, sess); err != nil {
+			return fmt.Errorf("keeping session alive: %w", err)
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, sess)))
 		return nil
 	})

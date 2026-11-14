@@ -20,27 +20,29 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 // TTL is the idle lifetime of a session and of its cookie.
 func (m *Manager) TTL() time.Duration { return m.conf.TTL }
 
-// Find returns the live session for cookieValue and extends its TTL, or
-// ErrNotFound. changed is the client the session last saw, set when this
-// request comes from a different one; the session then records the new client.
-func (m *Manager) Find(cookieValue string, now Client) (s *Session, changed *Client, err error) {
+// Find returns the live session for cookieValue, or ErrNotFound. It changes
+// nothing.
+func (m *Manager) Find(cookieValue string) (*Session, error) {
 	if cookieValue == "" {
-		return nil, nil, ErrNotFound
+		return nil, ErrNotFound
 	}
-	s, err = m.repo.FindSession(hash(cookieValue), time.Now())
-	if err != nil {
-		return nil, nil, err
-	}
-	if s.Client != now {
+	return m.repo.FindSession(hash(cookieValue), time.Now())
+}
+
+// Touch extends s by a TTL and records c as the client it was last used from.
+// It returns the client seen before when c differs from it, and nil otherwise.
+func (m *Manager) Touch(s *Session, c Client) (changed *Client, err error) {
+	if s.Client != c {
 		prev := s.Client
 		changed = &prev
 	}
-	s.ExpiresAt = time.Now().Add(m.conf.TTL)
-	s.Client = now
-	if err := m.repo.TouchSession(s.ID, s.ExpiresAt, now); err != nil {
-		return nil, nil, err
+	expiresAt := time.Now().Add(m.conf.TTL)
+	if err := m.repo.TouchSession(s.ID, expiresAt, c); err != nil {
+		return nil, err
 	}
-	return s, changed, nil
+	s.ExpiresAt = expiresAt
+	s.Client = c
+	return changed, nil
 }
 
 // Create stores a new session for c and returns it with its cookie value.
@@ -79,8 +81,8 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 }
 
 // SignIn records a completed sign-in under a new session ID and returns the
-// session with its cookie value.
-func (m *Manager) SignIn(old *Session, claims Claims, c Client) (*Session, string, error) {
+// cookie value for it.
+func (m *Manager) SignIn(old *Session, claims Claims, c Client) (cookieValue string, err error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{
@@ -93,9 +95,9 @@ func (m *Manager) SignIn(old *Session, claims Claims, c Client) (*Session, strin
 		CreatedAt: now,
 	}
 	if err := m.repo.ReplaceSession(old.ID, s); err != nil {
-		return nil, "", err
+		return "", err
 	}
-	return s, value, nil
+	return value, nil
 }
 
 // SignOut deletes the session.

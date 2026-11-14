@@ -64,7 +64,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "reading claims: %v", err)
 	}
 
-	_, value, err := h.sessions.SignIn(sess, session.Claims{
+	value, err := h.sessions.SignIn(sess, session.Claims{
 		Subject: idToken.Subject,
 		Name:    claims.Name,
 		Email:   claims.Email,
