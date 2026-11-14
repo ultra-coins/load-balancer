@@ -18,7 +18,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	conn, err := db.Connect(c.DB)
+	conn, err := db.Open(c.DB.DSN)
 	if err != nil {
 		log.Fatal(err)
 	}
