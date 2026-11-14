@@ -43,7 +43,7 @@ func New(ctx context.Context, c conf.OIDCConf, sessions *session.Manager) (*Hand
 
 // Session returns the signed-in session for r, or nil if there is none.
 func (h *Handler) Session(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
-	sess, err := h.sessions.FromRequest(w, r, h.secure)
+	sess, err := h.load(w, r)
 	if err != nil {
 		return nil, err
 	}

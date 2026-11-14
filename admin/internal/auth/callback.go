@@ -12,7 +12,7 @@ import (
 
 // Callback finishes an authorization this browser started.
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.sessions.FromRequest(w, r, h.secure)
+	sess, err := h.load(w, r)
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
 	}
@@ -62,14 +62,20 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "reading claims: %v", err)
 	}
 
-	_, err = h.sessions.SignIn(w, sess, session.Claims{
+	_, value, err := h.sessions.SignIn(sess, session.Claims{
 		Subject: idToken.Subject,
 		Name:    claims.Name,
 		Email:   claims.Email,
-	}, token, rawIDToken, h.secure)
+	}, session.Tokens{
+		ID:      rawIDToken,
+		Access:  token.AccessToken,
+		Refresh: token.RefreshToken,
+		Expiry:  token.Expiry,
+	})
 	if err != nil {
 		return fmt.Errorf("signing in: %w", err)
 	}
+	h.setCookie(w, value)
 
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 	return nil
