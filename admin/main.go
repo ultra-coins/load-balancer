@@ -1,34 +1,38 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"log"
-	"net/http"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-)
-
-const (
-	PORT = 4000
+	"github.com/appare45/load-balancer/internal/auth"
+	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/db"
+	"github.com/appare45/load-balancer/internal/session"
+	"github.com/appare45/load-balancer/internal/store"
+	"github.com/appare45/load-balancer/internal/web"
 )
 
 func main() {
-	if err := Run(); err != nil {
+	c, err := conf.NewConf()
+	if err != nil {
 		log.Fatal(err)
 	}
-}
 
-func Run() error {
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("Hello World!"))
-	})
-	addr := fmt.Sprintf("localhost:%d", PORT)
-	log.Printf("Starting server on %s", addr)
-	if err := http.ListenAndServe(addr, r); err != nil {
-		return err
+	conn, err := db.Connect(c.DB)
+	if err != nil {
+		log.Fatal(err)
 	}
-	return nil
+	repo, err := store.New(conn)
+	if err != nil {
+		log.Fatal(err)
+	}
+	sessions := session.NewManager(repo, c.Session)
+	a, err := auth.New(context.Background(), c.OIDC, sessions)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := web.Run(*c, a); err != nil {
+		log.Fatal(err)
+	}
 }
