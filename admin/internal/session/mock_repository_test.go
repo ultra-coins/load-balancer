@@ -7,8 +7,7 @@ import (
 )
 
 // mockRepository is a Repository scripted by the test, for checking the calls
-// Manager makes. Tests of stored state use an in-memory fake (see package auth),
-// and the real store is tested in package store.
+// Manager makes. The real store is tested in package store.
 type mockRepository struct {
 	mock.Mock
 }
