@@ -4,7 +4,6 @@ package auth
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -21,21 +20,21 @@ type Handler struct {
 }
 
 // New discovers the provider and returns a handler for its login flow.
-func New(ctx context.Context, c conf.OIDCConf, sessions *session.Manager) (*Handler, error) {
-	provider, err := oidc.NewProvider(ctx, c.Issuer)
+func New(ctx context.Context, c conf.Conf, sessions *session.Manager) (*Handler, error) {
+	provider, err := oidc.NewProvider(ctx, c.OIDC.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("discovering provider: %w", err)
 	}
 	return &Handler{
 		sessions: sessions,
 		oauth2: oauth2.Config{
-			ClientID:     c.ClientID,
-			ClientSecret: c.ClientSecret,
-			RedirectURL:  c.RedirectURL,
+			ClientID:     c.OIDC.ClientID,
+			ClientSecret: c.OIDC.ClientSecret,
+			RedirectURL:  c.RedirectURL(),
 			Endpoint:     provider.Endpoint(),
-			Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
+			Scopes:       []string{oidc.ScopeOpenID, oidc.ScopeProfile, oidc.ScopeEmail},
 		},
-		verifier: provider.Verifier(&oidc.Config{ClientID: c.ClientID}),
-		secure:   strings.HasPrefix(c.RedirectURL, "https://"),
+		verifier: provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID}),
+		secure:   c.Secure(),
 	}, nil
 }

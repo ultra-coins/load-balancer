@@ -27,7 +27,7 @@ func main() {
 		log.Fatal(err)
 	}
 	sessions := session.NewManager(st.Sessions(), c.Session)
-	a, err := auth.New(context.Background(), c.OIDC, sessions)
+	a, err := auth.New(context.Background(), *c, sessions)
 	if err != nil {
 		log.Fatal(err)
 	}
