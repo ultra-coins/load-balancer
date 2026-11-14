@@ -1,8 +1,16 @@
 services:
   admin:
-    build: ./backend
+    build: ./admin
     ports:
       - "4000:4000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dex:
+        condition: service_started
+    # dex has no healthcheck, so the OIDC discovery in startup may lose the race.
+    restart: on-failure
   envoy:
     image: envoyproxy/envoy:v1.40.2
     ports:
@@ -23,3 +31,8 @@ services:
       POSTGRES_DB: mydb
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d mydb"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

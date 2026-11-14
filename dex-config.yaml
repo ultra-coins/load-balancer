@@ -1,4 +1,6 @@
-issuer: http://127.0.0.1:5556/dex
+# The admin container and the browser both reach dex as "dex": the browser
+# needs "127.0.0.1 dex" in /etc/hosts (make hosts-add).
+issuer: http://dex:5556/dex
 
 storage:
   type: sqlite3
@@ -14,6 +16,7 @@ staticClients:
     secret: ZXhhbXBsZS1hcHAtc2VjcmV0
     redirectURIs:
       - http://127.0.0.1:5555/callback
+      - http://localhost:4000/callback
 
 enablePasswordDB: true
 staticPasswords:
