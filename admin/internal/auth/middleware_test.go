@@ -113,3 +113,29 @@ func TestRequireSignInPassesPrincipalAndRefreshesCookie(t *testing.T) {
 		t.Fatalf("cookie not refreshed: %+v", cs)
 	}
 }
+
+func TestLogoutAfterRequireSignInSendsOneSessionCookie(t *testing.T) {
+	repo := &fakeRepo{sessions: map[string]*session.Session{}}
+	h := newTestHandler(repo)
+	old, _, err := h.sessions.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	logout := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.clearCookie(w)
+	})
+	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	req.AddCookie(&http.Cookie{Name: cookieName, Value: value})
+	rec := httptest.NewRecorder()
+	h.RequireSignIn(logout).ServeHTTP(rec, req)
+
+	cs := rec.Result().Cookies()
+	if len(cs) != 1 || cs[0].MaxAge != -1 {
+		t.Fatalf("cookies = %+v, want exactly one that clears the session", cs)
+	}
+}

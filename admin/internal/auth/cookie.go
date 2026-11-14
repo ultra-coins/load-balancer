@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/appare45/load-balancer/internal/session"
 )
@@ -14,9 +15,10 @@ import (
 const cookieName = "lb_session"
 
 // find returns the live session for this browser, or nil if it has none. It
-// never creates one. The session's life is extended on every use, so the cookie
-// is sent again with it: the two expire together, after TTL without a request.
-func (h *Handler) find(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
+// never creates one, and it does not touch the cookie: the session's life is
+// extended on every use, and a handler that leaves the cookie alone sends it
+// again with refreshCookie so that the two expire together.
+func (h *Handler) find(r *http.Request) (*session.Session, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, nil
@@ -25,19 +27,19 @@ func (h *Handler) find(w http.ResponseWriter, r *http.Request) (*session.Session
 	if errors.Is(err, session.ErrNotFound) {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	h.setCookie(w, c.Value)
-	return s, nil
+	return s, err
 }
 
 // findOrCreate is find, except that a browser with no session gets one. Only a
 // browser starting to sign in needs it.
 func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
-	s, err := h.find(w, r)
-	if err != nil || s != nil {
-		return s, err
+	s, err := h.find(r)
+	if err != nil {
+		return nil, err
+	}
+	if s != nil {
+		h.refreshCookie(w, r)
+		return s, nil
 	}
 	s, value, err := h.sessions.Create()
 	if err != nil {
@@ -47,8 +49,15 @@ func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session
 	return s, nil
 }
 
+// refreshCookie sends the cookie the request came with again, for a full TTL.
+func (h *Handler) refreshCookie(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		h.setCookie(w, c.Value)
+	}
+}
+
 func (h *Handler) setCookie(w http.ResponseWriter, value string) {
-	http.SetCookie(w, &http.Cookie{
+	setSessionCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Value:    value,
 		Path:     "/",
@@ -60,7 +69,7 @@ func (h *Handler) setCookie(w http.ResponseWriter, value string) {
 }
 
 func (h *Handler) clearCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
+	setSessionCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Path:     "/",
 		HttpOnly: true,
@@ -68,4 +77,23 @@ func (h *Handler) clearCookie(w http.ResponseWriter) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
+}
+
+// setSessionCookie sets c as the one session cookie of the response, dropping
+// any that an earlier step set. The last word wins, so the response says it
+// once instead of relying on the order of its headers.
+func setSessionCookie(w http.ResponseWriter, c *http.Cookie) {
+	header := w.Header()
+	prefix := cookieName + "="
+	var kept []string
+	for _, v := range header.Values("Set-Cookie") {
+		if !strings.HasPrefix(v, prefix) {
+			kept = append(kept, v)
+		}
+	}
+	header.Del("Set-Cookie")
+	for _, v := range kept {
+		header.Add("Set-Cookie", v)
+	}
+	http.SetCookie(w, c)
 }

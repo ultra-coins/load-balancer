@@ -24,13 +24,14 @@ type sessionKey struct{}
 // for an existing session; it never makes one.
 func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 	return httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		sess, err := h.find(w, r)
+		sess, err := h.find(r)
 		if err != nil {
 			return fmt.Errorf("loading session: %w", err)
 		}
 		if sess == nil || !sess.SignedIn() {
 			return httpx.Errorf(http.StatusUnauthorized, "not signed in")
 		}
+		h.refreshCookie(w, r)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, sess)))
 		return nil
 	})

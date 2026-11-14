@@ -12,7 +12,7 @@ import (
 
 // Callback finishes an authorization this browser started.
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.find(w, r)
+	sess, err := h.find(r)
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
 	}
