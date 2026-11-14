@@ -21,28 +21,34 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 func (m *Manager) TTL() time.Duration { return m.conf.TTL }
 
 // Find returns the live session for cookieValue and extends its TTL, or
-// ErrNotFound.
-func (m *Manager) Find(cookieValue string) (*Session, error) {
+// ErrNotFound. changed is the client the session last saw, set when this
+// request comes from a different one; the session then records the new client.
+func (m *Manager) Find(cookieValue string, now Client) (s *Session, changed *Client, err error) {
 	if cookieValue == "" {
-		return nil, ErrNotFound
+		return nil, nil, ErrNotFound
 	}
-	s, err := m.repo.FindSession(hash(cookieValue), time.Now())
+	s, err = m.repo.FindSession(hash(cookieValue), time.Now())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if s.Client != now {
+		prev := s.Client
+		changed = &prev
 	}
 	s.ExpiresAt = time.Now().Add(m.conf.TTL)
-	if err := m.repo.ExtendSession(s.ID, s.ExpiresAt); err != nil {
-		return nil, err
+	s.Client = now
+	if err := m.repo.TouchSession(s.ID, s.ExpiresAt, now); err != nil {
+		return nil, nil, err
 	}
-	return s, nil
+	return s, changed, nil
 }
 
-// Create stores a new session and returns it with its cookie value.
-func (m *Manager) Create() (*Session, string, error) {
+// Create stores a new session for c and returns it with its cookie value.
+func (m *Manager) Create(c Client) (*Session, string, error) {
 	m.sweep()
 	value := randomString()
 	now := time.Now()
-	s := &Session{ID: hash(value), ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
+	s := &Session{ID: hash(value), Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
 	if err := m.repo.CreateSession(s); err != nil {
 		return nil, "", err
 	}
@@ -74,7 +80,7 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 
 // SignIn records a completed sign-in under a new session ID and returns the
 // session with its cookie value.
-func (m *Manager) SignIn(old *Session, claims Claims) (*Session, string, error) {
+func (m *Manager) SignIn(old *Session, claims Claims, c Client) (*Session, string, error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{
@@ -82,6 +88,7 @@ func (m *Manager) SignIn(old *Session, claims Claims) (*Session, string, error) 
 		Subject:   claims.Subject,
 		Name:      claims.Name,
 		Email:     claims.Email,
+		Client:    c,
 		ExpiresAt: now.Add(m.conf.TTL),
 		CreatedAt: now,
 	}

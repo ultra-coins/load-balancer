@@ -2,6 +2,7 @@ package conf
 
 import (
 	"fmt"
+	"net/netip"
 	"net/url"
 	"time"
 
@@ -17,6 +18,7 @@ type Conf struct {
 	DB        DBConf
 	OIDC      OIDCConf
 	Session   SessionConf
+	Proxy     ProxyConf
 }
 
 type SessionConf struct {
@@ -24,6 +26,18 @@ type SessionConf struct {
 	TTL time.Duration `env:"SESSION_TTL" envDefault:"12h"`
 	// PendingTTL is how long a started authorization may take to come back.
 	PendingTTL time.Duration `env:"SESSION_PENDING_TTL" envDefault:"10m"`
+}
+
+// ProxyConf configures how the client address is found behind reverse proxies.
+// With no TrustedProxies it is the address of the connection.
+type ProxyConf struct {
+	// TrustedProxies are the address ranges of the proxies in front of the app,
+	// such as 10.0.0.0/8, comma-separated without spaces. The header is read
+	// only on connections from them.
+	TrustedProxies []netip.Prefix `env:"TRUSTED_PROXIES" envSeparator:","`
+	// ClientIPHeader is the header the proxies put the client address in:
+	// X-Forwarded-For is read as a chain, any other header as a single address.
+	ClientIPHeader string `env:"CLIENT_IP_HEADER" envDefault:"X-Forwarded-For"`
 }
 
 type DBConf struct {

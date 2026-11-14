@@ -1,13 +1,17 @@
 package auth
 
 import (
-	"github.com/appare45/load-balancer/internal/httpx"
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/appare45/load-balancer/internal/session"
 )
 
@@ -32,8 +36,9 @@ func (f *fakeRepo) CreateSession(s *session.Session) error {
 	return nil
 }
 
-func (f *fakeRepo) ExtendSession(id string, expiresAt time.Time) error {
+func (f *fakeRepo) TouchSession(id string, expiresAt time.Time, c session.Client) error {
 	f.sessions[id].ExpiresAt = expiresAt
+	f.sessions[id].Client = c
 	return nil
 }
 
@@ -87,7 +92,7 @@ func TestRequireSignInWithoutCookieCreatesNothing(t *testing.T) {
 func TestRequireSignInRejectsSessionNotSignedIn(t *testing.T) {
 	repo := &fakeRepo{sessions: map[string]*session.Session{}}
 	h := newTestHandler(repo)
-	_, value, err := h.sessions.Create()
+	_, value, err := h.sessions.Create(session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,11 +105,11 @@ func TestRequireSignInRejectsSessionNotSignedIn(t *testing.T) {
 func TestRequireSignInPassesPrincipalAndRefreshesCookie(t *testing.T) {
 	repo := &fakeRepo{sessions: map[string]*session.Session{}}
 	h := newTestHandler(repo)
-	old, _, err := h.sessions.Create()
+	old, _, err := h.sessions.Create(session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"})
+	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,11 +145,11 @@ func assertClearsCookie(t *testing.T, rec *httptest.ResponseRecorder) {
 func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
 	repo := &fakeRepo{sessions: map[string]*session.Session{}}
 	h := newTestHandler(repo)
-	old, _, err := h.sessions.Create()
+	old, _, err := h.sessions.Create(session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"})
+	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,5 +168,54 @@ func TestLogoutWithoutASessionStillClearsTheCookie(t *testing.T) {
 	assertClearsCookie(t, logout(h, "expired-or-unknown"))
 	if repo.created != 0 {
 		t.Fatalf("created %d sessions, want none", repo.created)
+	}
+}
+
+func TestFindLogsWhenClientChangesOnce(t *testing.T) {
+	repo := &fakeRepo{sessions: map[string]*session.Session{}}
+	h := newTestHandler(repo)
+	old, _, err := h.sessions.Create(session.Client{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"},
+		session.Client{IP: "192.0.2.1", UserAgent: "Browser/1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	get := func(ua string) {
+		req := httptest.NewRequest(http.MethodGet, "/me", nil)
+		req.RemoteAddr = "192.0.2.1:1234"
+		req.Header.Set("User-Agent", ua)
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: value})
+		rec := httptest.NewRecorder()
+		h.RequireSignIn(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200: the session carries on", rec.Code)
+		}
+	}
+
+	get("Browser/1")
+	if logs.Len() != 0 {
+		t.Fatalf("same client logged: %q", logs.String())
+	}
+
+	get("Other/2\nsession used from a different client: forged")
+	if n := strings.Count(logs.String(), "\n"); n != 1 {
+		t.Fatalf("want one log line, got %d: %q", n, logs.String())
+	}
+	if !strings.Contains(logs.String(), "subject=\"user-1\"") || !strings.Contains(logs.String(), `Browser/1`) {
+		t.Fatalf("log lacks the session or the previous client: %q", logs.String())
+	}
+
+	logs.Reset()
+	get("Other/2\nsession used from a different client: forged")
+	if logs.Len() != 0 {
+		t.Fatalf("a change was reported twice: %q", logs.String())
 	}
 }

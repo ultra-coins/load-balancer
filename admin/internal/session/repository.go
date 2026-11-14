@@ -1,6 +1,8 @@
 package session
 
-import "time"
+import (
+	"time"
+)
 
 // Repository stores sessions and pending authorizations.
 type Repository interface {
@@ -8,7 +10,8 @@ type Repository interface {
 	// ErrNotFound.
 	FindSession(id string, now time.Time) (*Session, error)
 	CreateSession(s *Session) error
-	ExtendSession(id string, expiresAt time.Time) error
+	// TouchSession extends the session to expiresAt and records c as its client.
+	TouchSession(id string, expiresAt time.Time, c Client) error
 	// ReplaceSession stores next and deletes the session old, with its pending
 	// authorizations, as one step.
 	ReplaceSession(old string, next *Session) error

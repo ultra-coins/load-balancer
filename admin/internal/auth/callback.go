@@ -68,7 +68,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		Subject: idToken.Subject,
 		Name:    claims.Name,
 		Email:   claims.Email,
-	})
+	}, clientOf(r))
 	if err != nil {
 		return fmt.Errorf("signing in: %w", err)
 	}
