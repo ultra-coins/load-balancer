@@ -12,7 +12,7 @@ import (
 
 // Login starts the authorization code flow.
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.load(w, r)
+	sess, err := h.findOrCreate(w, r)
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
 	}

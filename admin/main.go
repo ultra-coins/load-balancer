@@ -22,11 +22,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	repo, err := store.New(conn)
-	if err != nil {
+	if err := store.Migrate(conn); err != nil {
 		log.Fatal(err)
 	}
-	sessions := session.NewManager(repo, c.Session)
+	sessions := session.NewManager(store.NewSessionStore(conn), c.Session)
 	a, err := auth.New(context.Background(), c.OIDC, sessions)
 	if err != nil {
 		log.Fatal(err)

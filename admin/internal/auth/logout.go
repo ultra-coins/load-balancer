@@ -5,12 +5,10 @@ import (
 	"net/http"
 )
 
-// Logout ends this browser's session.
+// Logout ends this browser's session. It is for signed-in browsers only, so it
+// goes behind RequireSignIn.
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.load(w, r)
-	if err != nil {
-		return fmt.Errorf("loading session: %w", err)
-	}
+	sess := sessionFrom(r.Context())
 	if err := h.sessions.SignOut(sess); err != nil {
 		return fmt.Errorf("signing out: %w", err)
 	}

@@ -4,7 +4,6 @@ package auth
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -39,16 +38,4 @@ func New(ctx context.Context, c conf.OIDCConf, sessions *session.Manager) (*Hand
 		verifier: provider.Verifier(&oidc.Config{ClientID: c.ClientID}),
 		secure:   strings.HasPrefix(c.RedirectURL, "https://"),
 	}, nil
-}
-
-// Session returns the signed-in session for r, or nil if there is none.
-func (h *Handler) Session(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
-	sess, err := h.load(w, r)
-	if err != nil {
-		return nil, err
-	}
-	if !sess.SignedIn() {
-		return nil, nil
-	}
-	return sess, nil
 }

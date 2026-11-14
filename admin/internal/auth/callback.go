@@ -12,9 +12,12 @@ import (
 
 // Callback finishes an authorization this browser started.
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.load(w, r)
+	sess, err := h.find(w, r)
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
+	}
+	if sess == nil {
+		return httpx.Errorf(http.StatusBadRequest, "no authorization in progress for this browser")
 	}
 
 	pending, ok, err := h.sessions.TakeAuth(sess, r.FormValue("state"))
@@ -66,11 +69,6 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		Subject: idToken.Subject,
 		Name:    claims.Name,
 		Email:   claims.Email,
-	}, session.Tokens{
-		ID:      rawIDToken,
-		Access:  token.AccessToken,
-		Refresh: token.RefreshToken,
-		Expiry:  token.Expiry,
 	})
 	if err != nil {
 		return fmt.Errorf("signing in: %w", err)

@@ -21,25 +21,25 @@ func Run(c conf.Conf, a *auth.Handler) error {
 	})
 	r.Get("/login", httpx.Handle(a.Login))
 	r.Get("/callback", httpx.Handle(a.Callback))
-	r.Post("/logout", httpx.Handle(a.Logout))
-	r.Get("/me", httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		sess, err := a.Session(w, r)
-		if err != nil {
-			return fmt.Errorf("loading session: %w", err)
-		}
-		if sess == nil {
-			return httpx.Errorf(http.StatusUnauthorized, "not signed in")
-		}
-		return json.NewEncoder(w).Encode(map[string]string{
-			"sub":   sess.Subject,
-			"name":  sess.Name,
-			"email": sess.Email,
-		})
-	}))
+
+	r.Group(func(r chi.Router) {
+		r.Use(a.RequireSignIn)
+		r.Get("/me", httpx.Handle(me))
+		r.Post("/logout", httpx.Handle(a.Logout))
+	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	log.Printf("Starting server on %s", addr)
 	if err := http.ListenAndServe(addr, r); err != nil {
 		return err
 	}
 	return nil
+}
+
+func me(w http.ResponseWriter, r *http.Request) error {
+	p := auth.FromContext(r.Context())
+	return json.NewEncoder(w).Encode(map[string]string{
+		"sub":   p.Subject,
+		"name":  p.Name,
+		"email": p.Email,
+	})
 }
