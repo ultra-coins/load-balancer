@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -151,6 +152,20 @@ func login(h *Handler, r *http.Request) *httptest.ResponseRecorder {
 	return rec
 }
 
+// assertAuthRedirect checks that the browser is sent to the provider with the
+// state, the nonce and the PKCE challenge of pending.
+func assertAuthRedirect(t *testing.T, rec *httptest.ResponseRecorder, pending *session.PendingAuth) {
+	t.Helper()
+	require.Equal(t, http.StatusSeeOther, rec.Code)
+	u, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	q := u.Query()
+	assert.Equal(t, pending.State, q.Get("state"))
+	assert.Equal(t, pending.Nonce, q.Get("nonce"))
+	assert.Equal(t, "S256", q.Get("code_challenge_method"))
+	assert.Equal(t, oauth2.S256ChallengeFromVerifier(pending.CodeVerifier), q.Get("code_challenge"))
+}
+
 func TestLogin(t *testing.T) {
 	pending := &session.PendingAuth{State: "state", Nonce: "nonce", CodeVerifier: "verifier"}
 
@@ -162,8 +177,7 @@ func TestLogin(t *testing.T) {
 
 		rec := login(newHandler(m), request(http.MethodGet, "/login", ""))
 
-		assert.Equal(t, http.StatusSeeOther, rec.Code)
-		assert.Contains(t, rec.Header().Get("Location"), "state=state")
+		assertAuthRedirect(t, rec, pending)
 		cookies := rec.Result().Cookies()
 		require.Len(t, cookies, 1)
 		assert.Equal(t, "new-cookie", cookies[0].Value)
@@ -178,9 +192,70 @@ func TestLogin(t *testing.T) {
 
 		rec := login(newHandler(m), request(http.MethodGet, "/login", "cookie"))
 
-		assert.Equal(t, http.StatusSeeOther, rec.Code)
+		assertAuthRedirect(t, rec, pending)
 		cookies := rec.Result().Cookies()
 		require.Len(t, cookies, 1)
 		assert.Equal(t, "cookie", cookies[0].Value)
+	})
+}
+
+func callback(h *Handler, r *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	httpx.Handle(h.Callback).ServeHTTP(rec, r)
+	return rec
+}
+
+// The cases here end before the token exchange. None of them signs in or
+// extends the session.
+func TestCallback(t *testing.T) {
+	t.Run("without a session it answers 400", func(t *testing.T) {
+		for name, cookie := range map[string]string{"no cookie": "", "unknown cookie": "expired"} {
+			t.Run(name, func(t *testing.T) {
+				m := &mockSessions{}
+				if cookie != "" {
+					m.On("Find", cookie).Return(nil, session.ErrNotFound)
+				}
+
+				rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=s&code=x", cookie))
+
+				assert.Equal(t, http.StatusBadRequest, rec.Code)
+			})
+		}
+	})
+
+	t.Run("a state that is not pending", func(t *testing.T) {
+		tests := []struct {
+			name         string
+			session      *session.Session
+			wantCode     int
+			wantLocation string
+		}{
+			{"from a signed-in browser goes back to /", signedIn("id"), http.StatusSeeOther, "/"},
+			{"from a browser not signed in is a 400", &session.Session{ID: "id"}, http.StatusBadRequest, ""},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				m := &mockSessions{}
+				m.On("Find", "cookie").Return(tt.session, nil)
+				m.On("TakeAuth", tt.session, "stale").Return(nil, false, nil)
+
+				rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=stale&code=x", "cookie"))
+
+				assert.Equal(t, tt.wantCode, rec.Code)
+				assert.Equal(t, tt.wantLocation, rec.Header().Get("Location"))
+			})
+		}
+	})
+
+	t.Run("an error from the provider is a 400", func(t *testing.T) {
+		m := &mockSessions{}
+		s := &session.Session{ID: "id"}
+		m.On("Find", "cookie").Return(s, nil)
+		m.On("TakeAuth", s, "state").Return(&session.PendingAuth{State: "state"}, true, nil)
+
+		rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=state&error=access_denied", "cookie"))
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+		assert.Contains(t, rec.Body.String(), "authorization failed: access_denied")
 	})
 }
