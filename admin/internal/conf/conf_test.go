@@ -11,10 +11,10 @@ func setRequired(t *testing.T) {
 	t.Setenv("PUBLIC_URL", "http://localhost:4000")
 }
 
-func TestPublicURLMustHaveASchemeAndAHost(t *testing.T) {
+func TestPublicURLMustBeHTTPWithAHost(t *testing.T) {
 	for name, value := range map[string]string{
-		"no scheme": "admin.example.com",
-		"no host":   "https://",
+		"not http": "ftp://admin.example.com",
+		"no host":  "https://",
 	} {
 		t.Run(name, func(t *testing.T) {
 			setRequired(t)
