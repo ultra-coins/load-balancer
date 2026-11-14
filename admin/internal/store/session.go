@@ -31,8 +31,12 @@ func (r *SessionStore) CreateSession(s *session.Session) error {
 	return r.db.Create(s).Error
 }
 
-func (r *SessionStore) ExtendSession(id string, expiresAt time.Time) error {
-	return r.db.Model(&session.Session{}).Where("id = ?", id).Update("expires_at", expiresAt).Error
+func (r *SessionStore) TouchSession(id string, expiresAt time.Time, c session.Client) error {
+	return r.db.Model(&session.Session{}).Where("id = ?", id).Updates(map[string]any{
+		"expires_at":        expiresAt,
+		"client_ip":         c.IP,
+		"client_user_agent": c.UserAgent,
+	}).Error
 }
 
 func (r *SessionStore) ReplaceSession(old string, next *session.Session) error {

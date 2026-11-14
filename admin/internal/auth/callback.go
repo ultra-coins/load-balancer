@@ -2,6 +2,7 @@ package auth
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 
 	"golang.org/x/oauth2"
@@ -64,14 +65,16 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "reading claims: %v", err)
 	}
 
-	_, value, err := h.sessions.SignIn(sess, session.Claims{
+	cl := clientOf(r)
+	value, err := h.sessions.SignIn(sess, session.Claims{
 		Subject: idToken.Subject,
 		Name:    claims.Name,
 		Email:   claims.Email,
-	})
+	}, cl)
 	if err != nil {
 		return fmt.Errorf("signing in: %w", err)
 	}
+	log.Printf("session signed in: subject=%q ip=%q user_agent=%q", idToken.Subject, cl.IP, cl.UserAgent)
 	h.setCookie(w, value)
 
 	http.Redirect(w, r, "/", http.StatusSeeOther)

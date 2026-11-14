@@ -9,6 +9,23 @@ jobs:
     defaults:
       run:
         working-directory: admin
+    # The store tests run against this postgres.
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U admin -d test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      TEST_DB_DSN: host=localhost user=admin password=password dbname=test port=5432 sslmode=disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -18,4 +35,5 @@ jobs:
       - name: Build
         run: go build ./...
       - name: Test
-        run: go test ./...
+        working-directory: .
+        run: make test

@@ -19,8 +19,17 @@ type Session struct {
 	Name    string
 	Email   string
 
+	// Client is the client this session was last used from.
+	Client Client `gorm:"embedded;embeddedPrefix:client_"`
+
 	ExpiresAt time.Time `gorm:"index"`
 	CreatedAt time.Time
+}
+
+// Client is the address and browser a session was used from.
+type Client struct {
+	IP        string
+	UserAgent string
 }
 
 // SignedIn reports whether this browser has completed a sign-in.

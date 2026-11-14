@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/appare45/load-balancer/internal/auth"
+	"github.com/appare45/load-balancer/internal/client"
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/go-chi/chi/v5"
@@ -15,6 +16,7 @@ import (
 
 func Run(c conf.Conf, a *auth.Handler) error {
 	r := chi.NewRouter()
+	r.Use(client.Middleware(c.Proxy.TrustedProxies, c.Proxy.ClientIPHeader))
 	r.Use(middleware.Logger)
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Hello World!"))
