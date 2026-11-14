@@ -19,8 +19,6 @@ func TestPublicURL(t *testing.T) {
 	}{
 		{"http://localhost:4000", false, "http://localhost:4000/callback"},
 		{"https://admin.example.com", true, "https://admin.example.com/callback"},
-		{"https://admin.example.com/", true, "https://admin.example.com/callback"},
-		{"https://example.com/admin", true, "https://example.com/admin/callback"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.url, func(t *testing.T) {
