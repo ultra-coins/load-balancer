@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"github.com/appare45/load-balancer/internal/httpx"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -42,7 +43,11 @@ func (f *fakeRepo) ReplaceSession(old string, next *session.Session) error {
 	return nil
 }
 
-func (f *fakeRepo) DeleteSession(string) error               { return nil }
+func (f *fakeRepo) DeleteSession(id string) error {
+	delete(f.sessions, id)
+	return nil
+}
+
 func (f *fakeRepo) CreatePending(*session.PendingAuth) error { return nil }
 func (f *fakeRepo) TakePending(string, string, time.Time) (*session.PendingAuth, bool, error) {
 	return nil, false, nil
@@ -114,7 +119,25 @@ func TestRequireSignInPassesPrincipalAndRefreshesCookie(t *testing.T) {
 	}
 }
 
-func TestLogoutAfterRequireSignInSendsOneSessionCookie(t *testing.T) {
+func logout(h *Handler, cookie string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	if cookie != "" {
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
+	}
+	rec := httptest.NewRecorder()
+	httpx.Handle(h.Logout).ServeHTTP(rec, req)
+	return rec
+}
+
+func assertClearsCookie(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	cs := rec.Result().Cookies()
+	if rec.Code != http.StatusSeeOther || len(cs) != 1 || cs[0].MaxAge != -1 {
+		t.Fatalf("got %d with cookies %+v, want a redirect that clears the one session cookie", rec.Code, cs)
+	}
+}
+
+func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
 	repo := &fakeRepo{sessions: map[string]*session.Session{}}
 	h := newTestHandler(repo)
 	old, _, err := h.sessions.Create()
@@ -126,16 +149,19 @@ func TestLogoutAfterRequireSignInSendsOneSessionCookie(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	logout := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.clearCookie(w)
-	})
-	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
-	req.AddCookie(&http.Cookie{Name: cookieName, Value: value})
-	rec := httptest.NewRecorder()
-	h.RequireSignIn(logout).ServeHTTP(rec, req)
+	assertClearsCookie(t, logout(h, value))
+	if len(repo.sessions) != 0 {
+		t.Fatalf("%d sessions left, want none", len(repo.sessions))
+	}
+}
 
-	cs := rec.Result().Cookies()
-	if len(cs) != 1 || cs[0].MaxAge != -1 {
-		t.Fatalf("cookies = %+v, want exactly one that clears the session", cs)
+func TestLogoutWithoutASessionStillClearsTheCookie(t *testing.T) {
+	repo := &fakeRepo{sessions: map[string]*session.Session{}}
+	h := newTestHandler(repo)
+
+	assertClearsCookie(t, logout(h, ""))
+	assertClearsCookie(t, logout(h, "expired-or-unknown"))
+	if repo.created != 0 {
+		t.Fatalf("created %d sessions, want none", repo.created)
 	}
 }

@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/appare45/load-balancer/internal/session"
 )
@@ -57,7 +56,7 @@ func (h *Handler) refreshCookie(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) setCookie(w http.ResponseWriter, value string) {
-	setSessionCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Value:    value,
 		Path:     "/",
@@ -69,7 +68,7 @@ func (h *Handler) setCookie(w http.ResponseWriter, value string) {
 }
 
 func (h *Handler) clearCookie(w http.ResponseWriter) {
-	setSessionCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Path:     "/",
 		HttpOnly: true,
@@ -77,23 +76,4 @@ func (h *Handler) clearCookie(w http.ResponseWriter) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
-}
-
-// setSessionCookie sets c as the one session cookie of the response, dropping
-// any that an earlier step set. The last word wins, so the response says it
-// once instead of relying on the order of its headers.
-func setSessionCookie(w http.ResponseWriter, c *http.Cookie) {
-	header := w.Header()
-	prefix := cookieName + "="
-	var kept []string
-	for _, v := range header.Values("Set-Cookie") {
-		if !strings.HasPrefix(v, prefix) {
-			kept = append(kept, v)
-		}
-	}
-	header.Del("Set-Cookie")
-	for _, v := range kept {
-		header.Add("Set-Cookie", v)
-	}
-	http.SetCookie(w, c)
 }

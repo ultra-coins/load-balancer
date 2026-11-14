@@ -21,11 +21,11 @@ func Run(c conf.Conf, a *auth.Handler) error {
 	})
 	r.Get("/login", httpx.Handle(a.Login))
 	r.Get("/callback", httpx.Handle(a.Callback))
+	r.Post("/logout", httpx.Handle(a.Logout))
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
 		r.Get("/me", httpx.Handle(me))
-		r.Post("/logout", httpx.Handle(a.Logout))
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	log.Printf("Starting server on %s", addr)
