@@ -10,15 +10,9 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// SessionStore is a session.Repository on gorm.
+// SessionStore is a session.Repository on gorm. Get one from Store.Sessions.
 type SessionStore struct {
 	db *gorm.DB
-}
-
-// NewSessionStore returns a session.Repository on db. The tables are made by
-// Migrate.
-func NewSessionStore(db *gorm.DB) *SessionStore {
-	return &SessionStore{db: db}
 }
 
 func (r *SessionStore) FindSession(id string, now time.Time) (*session.Session, error) {
