@@ -2,15 +2,14 @@ package session
 
 import (
 	"errors"
-	"net/http"
 	"time"
-
-	"golang.org/x/oauth2"
 
 	"github.com/appare45/load-balancer/internal/conf"
 )
 
-// Manager decides how sessions behave on top of a Repository.
+// Manager decides how sessions behave on top of a Repository. It knows nothing
+// about HTTP: the browser's cookie value comes in as a string and a new one
+// goes out as a string, and carrying it is the caller's business.
 type Manager struct {
 	repo Repository
 	conf conf.SessionConf
@@ -20,48 +19,55 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 	return &Manager{repo: repo, conf: c}
 }
 
-// FromRequest returns the session for this browser, creating one and setting
-// the cookie if the request carries none or the one it carries is unknown or
-// expired.
-func (m *Manager) FromRequest(w http.ResponseWriter, r *http.Request, secure bool) (*Session, error) {
-	if c, err := r.Cookie(CookieName); err == nil {
-		s, err := m.repo.FindSession(hash(c.Value), time.Now())
+// TTL is how long a session lives without being used, which is also how long
+// its cookie should.
+func (m *Manager) TTL() time.Duration { return m.conf.TTL }
+
+// Load returns the session for the cookie value the browser sent, which may be
+// empty. If there is no such session, or it has expired, it creates one and
+// returns the cookie value the browser must be given for it; otherwise newValue
+// is empty.
+func (m *Manager) Load(cookieValue string) (s *Session, newValue string, err error) {
+	if cookieValue != "" {
+		s, err := m.repo.FindSession(hash(cookieValue), time.Now())
 		switch {
 		case err == nil:
 			s.ExpiresAt = time.Now().Add(m.conf.TTL)
 			if err := m.repo.ExtendSession(s.ID, s.ExpiresAt); err != nil {
-				return nil, err
+				return nil, "", err
 			}
-			return s, nil
+			return s, "", nil
 		case !errors.Is(err, ErrNotFound):
-			return nil, err
+			return nil, "", err
 		}
 	}
 
 	m.sweep()
-	return m.create(w, secure)
+	return m.create()
 }
 
-// create stores a fresh session and points the browser at it.
-func (m *Manager) create(w http.ResponseWriter, secure bool) (*Session, error) {
+// create stores a fresh session and returns it with the cookie value that
+// points a browser at it.
+func (m *Manager) create() (*Session, string, error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{ID: hash(value), ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
 	if err := m.repo.CreateSession(s); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	m.setCookie(w, value, secure)
-	return s, nil
+	return s, value, nil
 }
 
 // StartAuth records a new authorization on the session and returns the state,
 // nonce and PKCE verifier to send with it.
 func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 	p := &PendingAuth{
-		State:        randomString(),
-		SessionID:    s.ID,
-		Nonce:        randomString(),
-		CodeVerifier: oauth2.GenerateVerifier(),
+		State:     randomString(),
+		SessionID: s.ID,
+		Nonce:     randomString(),
+		// 32 random bytes, base64url: a valid PKCE verifier (RFC 7636, 43-128
+		// unreserved characters).
+		CodeVerifier: randomString(),
 		CreatedAt:    time.Now(),
 	}
 	if err := m.repo.CreatePending(p); err != nil {
@@ -78,8 +84,9 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 
 // SignIn records a completed sign-in. It moves to a new session ID first: the
 // cookie existed before anyone proved who they were, so whatever ID the browser
-// held up to now must not be the one that carries the signed-in user.
-func (m *Manager) SignIn(w http.ResponseWriter, old *Session, claims Claims, token *oauth2.Token, rawIDToken string, secure bool) (*Session, error) {
+// held up to now must not be the one that carries the signed-in user. It returns
+// the new session with the cookie value for it.
+func (m *Manager) SignIn(old *Session, claims Claims, tokens Tokens) (*Session, string, error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{
@@ -87,35 +94,22 @@ func (m *Manager) SignIn(w http.ResponseWriter, old *Session, claims Claims, tok
 		Subject:      claims.Subject,
 		Name:         claims.Name,
 		Email:        claims.Email,
-		IDToken:      rawIDToken,
-		AccessToken:  token.AccessToken,
-		RefreshToken: token.RefreshToken,
-		TokenExpiry:  token.Expiry,
+		IDToken:      tokens.ID,
+		AccessToken:  tokens.Access,
+		RefreshToken: tokens.Refresh,
+		TokenExpiry:  tokens.Expiry,
 		ExpiresAt:    now.Add(m.conf.TTL),
 		CreatedAt:    now,
 	}
 	if err := m.repo.ReplaceSession(old.ID, s); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-
-	m.setCookie(w, value, secure)
-	return s, nil
+	return s, value, nil
 }
 
-// SignOut deletes the session and clears the cookie.
-func (m *Manager) SignOut(w http.ResponseWriter, s *Session, secure bool) error {
-	if err := m.repo.DeleteSession(s.ID); err != nil {
-		return err
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     CookieName,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   secure,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   -1,
-	})
-	return nil
+// SignOut deletes the session.
+func (m *Manager) SignOut(s *Session) error {
+	return m.repo.DeleteSession(s.ID)
 }
 
 // sweep drops expired sessions and authorizations that never came back. It runs
@@ -124,16 +118,4 @@ func (m *Manager) SignOut(w http.ResponseWriter, s *Session, secure bool) error 
 func (m *Manager) sweep() {
 	now := time.Now()
 	m.repo.DeleteExpired(now, now.Add(-m.conf.PendingTTL))
-}
-
-func (m *Manager) setCookie(w http.ResponseWriter, value string, secure bool) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     CookieName,
-		Value:    value,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   secure,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(m.conf.TTL.Seconds()),
-	})
 }

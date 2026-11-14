@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// CookieName is the app's session cookie. It identifies the browser, not the
-// user: a session exists from the first request, before anyone signs in, so
-// that a login can be tied to the browser that started it.
-const CookieName = "lb_session"
-
 // ErrNotFound is what a Repository returns for a session that does not exist or
 // has expired.
 var ErrNotFound = errors.New("session not found")
@@ -54,4 +49,12 @@ type Claims struct {
 	Subject string
 	Name    string
 	Email   string
+}
+
+// Tokens are what the provider issued for a completed sign-in.
+type Tokens struct {
+	ID      string
+	Access  string
+	Refresh string
+	Expiry  time.Time
 }
