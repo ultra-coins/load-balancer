@@ -32,14 +32,14 @@ func (h *Handler) find(r *http.Request) (*session.Session, error) {
 }
 
 // keepAlive extends the session and its cookie by a TTL. A session used from a
-// different address or browser than last time is logged.
+// different address and a different browser than last time is logged.
 func (h *Handler) keepAlive(w http.ResponseWriter, r *http.Request, s *session.Session) error {
 	cl := clientOf(r)
 	changed, err := h.sessions.Touch(s, cl)
 	if err != nil {
 		return err
 	}
-	if changed != nil {
+	if changed != nil && changed.IP != cl.IP && changed.UserAgent != cl.UserAgent {
 		log.Printf("session used from a different client: session=%.8s subject=%q ip=%q->%q user_agent=%q->%q",
 			s.ID, s.Subject, changed.IP, cl.IP, changed.UserAgent, cl.UserAgent)
 	}
@@ -57,10 +57,12 @@ func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session
 	if s != nil {
 		return s, h.keepAlive(w, r, s)
 	}
-	s, value, err := h.sessions.Create(clientOf(r))
+	cl := clientOf(r)
+	s, value, err := h.sessions.Create(cl)
 	if err != nil {
 		return nil, err
 	}
+	log.Printf("session created: session=%.8s ip=%q user_agent=%q", s.ID, cl.IP, cl.UserAgent)
 	h.setCookie(w, value)
 	return s, nil
 }
