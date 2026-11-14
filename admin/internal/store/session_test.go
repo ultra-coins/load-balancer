@@ -13,12 +13,15 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// openTestStore returns a store on the postgres named by TEST_DB_DSN, or skips
-// the test.
+// openTestStore returns a store on the postgres named by TEST_DB_DSN. Without
+// it the test is skipped, and fails in CI.
 func openTestStore(t *testing.T) *SessionStore {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
 	if dsn == "" {
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_DB_DSN is not set")
+		}
 		t.Skip("TEST_DB_DSN is not set")
 	}
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
