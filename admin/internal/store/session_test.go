@@ -22,7 +22,7 @@ func openTestStore(t *testing.T) *SessionStore {
 		if os.Getenv("CI") != "" {
 			t.Fatal("TEST_DB_DSN is not set")
 		}
-		t.Skip("TEST_DB_DSN is not set")
+		t.Skip("TEST_DB_DSN is not set; skipping the test that uses postgres")
 	}
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
