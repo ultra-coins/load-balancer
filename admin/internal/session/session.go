@@ -17,14 +17,12 @@ var ErrNotFound = errors.New("session not found")
 type Session struct {
 	ID string `gorm:"primaryKey"`
 
-	// The fields below are the result of the last completed sign-in.
-	Subject      string
-	Name         string
-	Email        string
-	IDToken      string
-	AccessToken  string
-	RefreshToken string
-	TokenExpiry  time.Time
+	// The fields below are the identity from the last completed sign-in. The
+	// provider's tokens are not kept: nothing here calls the provider again, and
+	// a stored access token would be a bearer credential sitting in the database.
+	Subject string
+	Name    string
+	Email   string
 
 	ExpiresAt time.Time `gorm:"index"`
 	CreatedAt time.Time
@@ -49,12 +47,4 @@ type Claims struct {
 	Subject string
 	Name    string
 	Email   string
-}
-
-// Tokens are what the provider issued for a completed sign-in.
-type Tokens struct {
-	ID      string
-	Access  string
-	Refresh string
-	Expiry  time.Time
 }

@@ -1,7 +1,6 @@
 package session
 
 import (
-	"errors"
 	"time"
 
 	"github.com/appare45/load-balancer/internal/conf"
@@ -20,35 +19,33 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 }
 
 // TTL is how long a session lives without being used, which is also how long
-// its cookie should.
+// its cookie should: Find keeps the session alive, and the caller is expected
+// to refresh the cookie with it.
 func (m *Manager) TTL() time.Duration { return m.conf.TTL }
 
-// Load returns the session for the cookie value the browser sent, which may be
-// empty. If there is no such session, or it has expired, it creates one and
-// returns the cookie value the browser must be given for it; otherwise newValue
-// is empty.
-func (m *Manager) Load(cookieValue string) (s *Session, newValue string, err error) {
-	if cookieValue != "" {
-		s, err := m.repo.FindSession(hash(cookieValue), time.Now())
-		switch {
-		case err == nil:
-			s.ExpiresAt = time.Now().Add(m.conf.TTL)
-			if err := m.repo.ExtendSession(s.ID, s.ExpiresAt); err != nil {
-				return nil, "", err
-			}
-			return s, "", nil
-		case !errors.Is(err, ErrNotFound):
-			return nil, "", err
-		}
+// Find returns the live session for the cookie value the browser sent, and
+// keeps it alive. It returns ErrNotFound if there is none: it never creates one,
+// so requests that carry no session cost nothing.
+func (m *Manager) Find(cookieValue string) (*Session, error) {
+	if cookieValue == "" {
+		return nil, ErrNotFound
 	}
-
-	m.sweep()
-	return m.create()
+	s, err := m.repo.FindSession(hash(cookieValue), time.Now())
+	if err != nil {
+		return nil, err
+	}
+	s.ExpiresAt = time.Now().Add(m.conf.TTL)
+	if err := m.repo.ExtendSession(s.ID, s.ExpiresAt); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
-// create stores a fresh session and returns it with the cookie value that
-// points a browser at it.
-func (m *Manager) create() (*Session, string, error) {
+// Create stores a fresh session and returns it with the cookie value that
+// points a browser at it. A session is made when a browser starts signing in,
+// not before, so that the table holds people and not every request.
+func (m *Manager) Create() (*Session, string, error) {
+	m.sweep()
 	value := randomString()
 	now := time.Now()
 	s := &Session{ID: hash(value), ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
@@ -86,20 +83,16 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 // cookie existed before anyone proved who they were, so whatever ID the browser
 // held up to now must not be the one that carries the signed-in user. It returns
 // the new session with the cookie value for it.
-func (m *Manager) SignIn(old *Session, claims Claims, tokens Tokens) (*Session, string, error) {
+func (m *Manager) SignIn(old *Session, claims Claims) (*Session, string, error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{
-		ID:           hash(value),
-		Subject:      claims.Subject,
-		Name:         claims.Name,
-		Email:        claims.Email,
-		IDToken:      tokens.ID,
-		AccessToken:  tokens.Access,
-		RefreshToken: tokens.Refresh,
-		TokenExpiry:  tokens.Expiry,
-		ExpiresAt:    now.Add(m.conf.TTL),
-		CreatedAt:    now,
+		ID:        hash(value),
+		Subject:   claims.Subject,
+		Name:      claims.Name,
+		Email:     claims.Email,
+		ExpiresAt: now.Add(m.conf.TTL),
+		CreatedAt: now,
 	}
 	if err := m.repo.ReplaceSession(old.ID, s); err != nil {
 		return nil, "", err
