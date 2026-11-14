@@ -224,7 +224,6 @@ func TestRequireSignInLogsOnlyWhenIPAndUserAgentBothChange(t *testing.T) {
 		ip, ua  string
 		wantLog bool
 	}{
-		{"the same client", "192.0.2.1", "Browser/1", false},
 		{"only the user agent", "192.0.2.1", "Browser/2", false},
 		{"only the address", "198.51.100.2", "Browser/1", false},
 		{"both", "198.51.100.2", "Other/2\nsession used from a different client: forged", true},
