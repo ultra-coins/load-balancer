@@ -25,8 +25,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("taking authorization: %w", err)
 	}
 	if !ok {
-		// A state is good for one callback, so coming back to this URL — the
-		// browser's Back button, a reload, a bookmark — finds nothing pending.
+		// No authorization pending: a signed-in browser returns to /.
 		if sess.SignedIn() {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return nil

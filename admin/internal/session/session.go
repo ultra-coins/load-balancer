@@ -1,6 +1,5 @@
-// Package session keeps the app's own state: who is signed in to this
-// application, and what it is waiting for from the provider. Where that state
-// is stored is a Repository's business, so nothing here depends on a database.
+// Package session holds the app's own state: who is signed in, and which
+// authorizations are pending. Storage is behind Repository.
 package session
 
 import (
@@ -8,18 +7,14 @@ import (
 	"time"
 )
 
-// ErrNotFound is what a Repository returns for a session that does not exist or
-// has expired.
+// ErrNotFound is returned by a Repository for a missing or expired session.
 var ErrNotFound = errors.New("session not found")
 
-// Session is one browser's state. ID is the SHA-256 of the cookie value, so a
-// copy of the stored sessions cannot be replayed as cookies.
+// Session is one browser's state. ID is the SHA-256 of the cookie value.
 type Session struct {
 	ID string `gorm:"primaryKey"`
 
-	// The fields below are the identity from the last completed sign-in. The
-	// provider's tokens are not kept: nothing here calls the provider again, and
-	// a stored access token would be a bearer credential sitting in the database.
+	// Identity from the last completed sign-in.
 	Subject string
 	Name    string
 	Email   string
@@ -31,9 +26,7 @@ type Session struct {
 // SignedIn reports whether this browser has completed a sign-in.
 func (s *Session) SignedIn() bool { return s.Subject != "" }
 
-// PendingAuth is one authorization the app has started and not yet finished.
-// Everything in it belongs to a single authorization request: reusing any of it
-// across requests is what the state and PKCE parameters exist to prevent.
+// PendingAuth is an authorization that has been started and not yet completed.
 type PendingAuth struct {
 	State        string `gorm:"primaryKey"`
 	SessionID    string `gorm:"index"`

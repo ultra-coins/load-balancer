@@ -8,8 +8,7 @@ import (
 	"net/http"
 )
 
-// Error is an error the client is told about, with the status to tell it with.
-// Anything that is not an Error is the server's own problem and is not shown.
+// Error is an error reported to the client with an HTTP status.
 type Error struct {
 	Status  int
 	Message string
@@ -22,13 +21,11 @@ func Errorf(status int, format string, args ...any) error {
 	return &Error{Status: status, Message: fmt.Sprintf(format, args...)}
 }
 
-// HandlerFunc is an http.HandlerFunc that reports failure by returning it. It
-// must not have written a response when it does.
+// HandlerFunc is an http.HandlerFunc that returns an error.
 type HandlerFunc func(w http.ResponseWriter, r *http.Request) error
 
-// Handle answers what h returns: an Error with its own status and message, and
-// any other error with a logged cause and a generic 500, so what went wrong
-// inside, a database error say, does not reach the browser.
+// Handle writes the response for what h returns: an Error with its status and
+// message, and any other error as a logged 500.
 func Handle(h HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		err := h(w, r)

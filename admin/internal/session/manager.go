@@ -6,9 +6,8 @@ import (
 	"github.com/appare45/load-balancer/internal/conf"
 )
 
-// Manager decides how sessions behave on top of a Repository. It knows nothing
-// about HTTP: the browser's cookie value comes in as a string and a new one
-// goes out as a string, and carrying it is the caller's business.
+// Manager implements session behaviour on top of a Repository. Cookie values
+// enter and leave as strings.
 type Manager struct {
 	repo Repository
 	conf conf.SessionConf
@@ -18,14 +17,11 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 	return &Manager{repo: repo, conf: c}
 }
 
-// TTL is how long a session lives without being used, which is also how long
-// its cookie should: Find keeps the session alive, and the caller is expected
-// to refresh the cookie with it.
+// TTL is the idle lifetime of a session and of its cookie.
 func (m *Manager) TTL() time.Duration { return m.conf.TTL }
 
-// Find returns the live session for the cookie value the browser sent, and
-// keeps it alive. It returns ErrNotFound if there is none: it never creates one,
-// so requests that carry no session cost nothing.
+// Find returns the live session for cookieValue and extends its TTL, or
+// ErrNotFound.
 func (m *Manager) Find(cookieValue string) (*Session, error) {
 	if cookieValue == "" {
 		return nil, ErrNotFound
@@ -41,9 +37,7 @@ func (m *Manager) Find(cookieValue string) (*Session, error) {
 	return s, nil
 }
 
-// Create stores a fresh session and returns it with the cookie value that
-// points a browser at it. A session is made when a browser starts signing in,
-// not before, so that the table holds people and not every request.
+// Create stores a new session and returns it with its cookie value.
 func (m *Manager) Create() (*Session, string, error) {
 	m.sweep()
 	value := randomString()
@@ -62,8 +56,7 @@ func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 		State:     randomString(),
 		SessionID: s.ID,
 		Nonce:     randomString(),
-		// 32 random bytes, base64url: a valid PKCE verifier (RFC 7636, 43-128
-		// unreserved characters).
+		// 32 random bytes, base64url: a PKCE verifier (RFC 7636).
 		CodeVerifier: randomString(),
 		CreatedAt:    time.Now(),
 	}
@@ -74,15 +67,13 @@ func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 }
 
 // TakeAuth removes and returns the authorization this session started under
-// state. A state is good for one callback.
+// state.
 func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error) {
 	return m.repo.TakePending(s.ID, state, time.Now().Add(-m.conf.PendingTTL))
 }
 
-// SignIn records a completed sign-in. It moves to a new session ID first: the
-// cookie existed before anyone proved who they were, so whatever ID the browser
-// held up to now must not be the one that carries the signed-in user. It returns
-// the new session with the cookie value for it.
+// SignIn records a completed sign-in under a new session ID and returns the
+// session with its cookie value.
 func (m *Manager) SignIn(old *Session, claims Claims) (*Session, string, error) {
 	value := randomString()
 	now := time.Now()
@@ -105,9 +96,7 @@ func (m *Manager) SignOut(s *Session) error {
 	return m.repo.DeleteSession(s.ID)
 }
 
-// sweep drops expired sessions and authorizations that never came back. It runs
-// when a new session is made, so a table nobody visits is not swept and one
-// being visited is. A failed sweep is not the request's problem.
+// sweep drops expired sessions and stale authorizations, ignoring errors.
 func (m *Manager) sweep() {
 	now := time.Now()
 	m.repo.DeleteExpired(now, now.Add(-m.conf.PendingTTL))

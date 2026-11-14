@@ -19,10 +19,8 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) error {
 	return h.startAuth(w, r, sess)
 }
 
-// startAuth sends the browser to the provider. Each call gets its own state,
-// nonce and PKCE verifier, kept against this browser's session: they are what
-// ties the callback back to the request that started it, and reusing them
-// across requests would leave nothing to check.
+// startAuth redirects the browser to the provider with a new state, nonce and
+// PKCE challenge recorded against the session.
 func (h *Handler) startAuth(w http.ResponseWriter, r *http.Request, sess *session.Session) error {
 	pending, err := h.sessions.StartAuth(sess)
 	if err != nil {

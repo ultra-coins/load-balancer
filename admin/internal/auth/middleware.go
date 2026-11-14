@@ -9,8 +9,7 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// Principal is who is signed in, as far as a handler behind RequireSignIn needs
-// to know. It is not the session: the session's ID stays inside this package.
+// Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
 	Subject string
 	Name    string
@@ -19,9 +18,8 @@ type Principal struct {
 
 type sessionKey struct{}
 
-// RequireSignIn answers 401 to a browser that is not signed in, and otherwise
-// puts its Principal in the request's context for FromContext. It only looks
-// for an existing session; it never makes one.
+// RequireSignIn answers 401 to browsers that are not signed in, and puts the
+// Principal in the request's context for FromContext.
 func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 	return httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
 		sess, err := h.find(r)
@@ -37,8 +35,7 @@ func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 	})
 }
 
-// FromContext returns who is signed in. It must only be called behind
-// RequireSignIn, which is what makes the result non-nil.
+// FromContext returns the Principal that RequireSignIn stored in ctx.
 func FromContext(ctx context.Context) *Principal {
 	s := sessionFrom(ctx)
 	if s == nil {

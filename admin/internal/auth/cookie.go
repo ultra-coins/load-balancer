@@ -7,16 +7,10 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// cookieName is the app's session cookie. It identifies the browser, not the
-// user: a session is made when a browser starts signing in, before anyone has
-// proved who they are, so that the callback can be tied to the browser that
-// started it.
+// cookieName is the name of the session cookie.
 const cookieName = "lb_session"
 
-// find returns the live session for this browser, or nil if it has none. It
-// never creates one, and it does not touch the cookie: the session's life is
-// extended on every use, and a handler that leaves the cookie alone sends it
-// again with refreshCookie so that the two expire together.
+// find returns the live session for this browser, or nil, and extends its TTL.
 func (h *Handler) find(r *http.Request) (*session.Session, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
@@ -29,8 +23,7 @@ func (h *Handler) find(r *http.Request) (*session.Session, error) {
 	return s, err
 }
 
-// findOrCreate is find, except that a browser with no session gets one. Only a
-// browser starting to sign in needs it.
+// findOrCreate is find, creating a session for a browser that has none.
 func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
 	s, err := h.find(r)
 	if err != nil {

@@ -11,10 +11,8 @@ import (
 type Conf struct {
 	Port int `env:"PORT" envDefault:"4000"`
 	// PublicURL is where browsers reach this app, such as
-	// https://admin.example.com. It is the one place that says so: whether
-	// cookies must be Secure and where the provider sends the browser back to
-	// both follow from it. It is the address outside any proxy that ends TLS, not
-	// the one the app listens on.
+	// https://admin.example.com. Cookie security and the OIDC redirect URL
+	// derive from it.
 	PublicURL url.URL `env:"PUBLIC_URL,required"`
 	DB        DBConf
 	OIDC      OIDCConf
@@ -38,8 +36,7 @@ type OIDCConf struct {
 	ClientSecret string `env:"OIDC_CLIENT_SECRET,required"`
 }
 
-// Secure reports whether browsers reach the app over https, so that its cookies
-// must be Secure.
+// Secure reports whether PublicURL is https.
 func (c Conf) Secure() bool { return c.PublicURL.Scheme == "https" }
 
 // RedirectURL is where the provider sends the browser back to after sign-in.
