@@ -1,7 +1,5 @@
-// Package store keeps the app's data in the database. Each domain has its own
-// store, named for it, that implements the repository interface the domain
-// defines. The only way to get one is through New, which makes the tables
-// first, so a store never meets a missing table.
+// Package store implements the domains' repository interfaces on the database.
+// New migrates the tables and returns the stores.
 package store
 
 import (

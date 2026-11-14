@@ -2,8 +2,7 @@ package session
 
 import "time"
 
-// Repository stores sessions and pending authorizations. It only stores: what
-// a session is allowed to do, and for how long, is decided by Manager.
+// Repository stores sessions and pending authorizations.
 type Repository interface {
 	// FindSession returns the session with id that has not expired by now, or
 	// ErrNotFound.
@@ -18,8 +17,7 @@ type Repository interface {
 
 	CreatePending(p *PendingAuth) error
 	// TakePending removes and returns the authorization the session started
-	// under state, if it was created after notBefore. The removal is the check:
-	// two callers racing for the same state must not both get it.
+	// under state, if it was created after notBefore. Removal is atomic.
 	TakePending(sessionID, state string, notBefore time.Time) (*PendingAuth, bool, error)
 
 	// DeleteExpired drops sessions that expired by now and authorizations
