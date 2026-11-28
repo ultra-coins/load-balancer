@@ -3,174 +3,259 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
-	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+
 	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// fakeRepo is an in-memory session.Repository that counts creates and touches.
-type fakeRepo struct {
-	sessions map[string]*session.Session
-	created  int
-	touched  int
-}
+const ttl = time.Hour
 
-func (f *fakeRepo) FindSession(id string, now time.Time) (*session.Session, error) {
-	s, ok := f.sessions[id]
-	if !ok || !s.ExpiresAt.After(now) {
-		return nil, session.ErrNotFound
+var browser = session.Client{IP: "192.0.2.1", UserAgent: "Browser/1"}
+
+func newHandler(m *mockSessions) *Handler {
+	m.On("TTL").Return(ttl).Maybe()
+	return &Handler{
+		sessions: m,
+		oauth2: oauth2.Config{
+			ClientID:    "client",
+			RedirectURL: "http://localhost/callback",
+			Endpoint:    oauth2.Endpoint{AuthURL: "http://dex/auth"},
+		},
 	}
-	c := *s
-	return &c, nil
 }
 
-func (f *fakeRepo) CreateSession(s *session.Session) error {
-	f.created++
-	f.sessions[s.ID] = s
-	return nil
+// request is a request from browser, carrying the session cookie if cookie is set.
+func request(method, path, cookie string) *http.Request {
+	r := httptest.NewRequest(method, path, nil)
+	r.RemoteAddr = browser.IP + ":1234"
+	r.Header.Set("User-Agent", browser.UserAgent)
+	if cookie != "" {
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
+	}
+	return r
 }
 
-func (f *fakeRepo) TouchSession(id string, expiresAt time.Time, c session.Client) error {
-	f.touched++
-	f.sessions[id].ExpiresAt = expiresAt
-	f.sessions[id].Client = c
-	return nil
+func signedIn(id string) *session.Session {
+	return &session.Session{ID: id, Subject: "user-1"}
 }
 
-func (f *fakeRepo) ReplaceSession(old string, next *session.Session) error {
-	delete(f.sessions, old)
-	f.sessions[next.ID] = next
-	return nil
-}
-
-func (f *fakeRepo) DeleteSession(id string) error {
-	delete(f.sessions, id)
-	return nil
-}
-
-func (f *fakeRepo) CreatePending(*session.PendingAuth) error { return nil }
-func (f *fakeRepo) TakePending(string, string, time.Time) (*session.PendingAuth, bool, error) {
-	return nil, false, nil
-}
-func (f *fakeRepo) DeleteExpired(time.Time, time.Time) error { return nil }
-
-func newTestHandler(repo *fakeRepo) *Handler {
-	m := session.NewManager(repo, conf.SessionConf{TTL: time.Hour, PendingTTL: time.Minute})
-	return &Handler{sessions: m}
-}
-
-func serve(h *Handler, cookie string) *httptest.ResponseRecorder {
+// serve runs RequireSignIn around a handler that answers with the Principal's subject.
+func serve(h *Handler, r *http.Request) *httptest.ResponseRecorder {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(FromContext(r.Context()).Subject))
 	})
-	req := httptest.NewRequest(http.MethodGet, "/me", nil)
-	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
-	}
 	rec := httptest.NewRecorder()
-	h.RequireSignIn(next).ServeHTTP(rec, req)
+	h.RequireSignIn(next).ServeHTTP(rec, r)
 	return rec
 }
 
-func TestRequireSignInWithoutCookieCreatesNothing(t *testing.T) {
-	repo := &fakeRepo{sessions: map[string]*session.Session{}}
-	rec := serve(newTestHandler(repo), "")
+func TestRequireSignIn(t *testing.T) {
+	t.Run("without a cookie it answers 401 and calls nothing", func(t *testing.T) {
+		m := &mockSessions{}
 
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401", rec.Code)
-	}
-	if repo.created != 0 || len(rec.Result().Cookies()) != 0 {
-		t.Fatalf("created %d sessions, %d cookies; want none", repo.created, len(rec.Result().Cookies()))
-	}
+		rec := serve(newHandler(m), request(http.MethodGet, "/me", ""))
+
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.Empty(t, rec.Result().Cookies())
+	})
+
+	t.Run("an unknown or expired session gets 401 and is not extended", func(t *testing.T) {
+		m := &mockSessions{}
+		m.On("Find", "cookie").Return(nil, session.ErrNotFound)
+
+		rec := serve(newHandler(m), request(http.MethodGet, "/me", "cookie"))
+
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	})
+
+	t.Run("a session that has not signed in gets 401 and is not extended", func(t *testing.T) {
+		m := &mockSessions{}
+		m.On("Find", "cookie").Return(&session.Session{ID: "id"}, nil)
+
+		rec := serve(newHandler(m), request(http.MethodGet, "/me", "cookie"))
+
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	})
+
+	t.Run("a signed-in session passes its Principal on, is extended, and its cookie refreshed", func(t *testing.T) {
+		m := &mockSessions{}
+		s := signedIn("id")
+		m.On("Find", "cookie").Return(s, nil)
+		m.On("Touch", s, browser).Return(nil, nil).Once()
+
+		rec := serve(newHandler(m), request(http.MethodGet, "/me", "cookie"))
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, "user-1", rec.Body.String())
+		cookies := rec.Result().Cookies()
+		require.Len(t, cookies, 1)
+		assert.Equal(t, cookieName, cookies[0].Name)
+		assert.Equal(t, "cookie", cookies[0].Value)
+		assert.Equal(t, int(ttl.Seconds()), cookies[0].MaxAge)
+		m.AssertExpectations(t)
+	})
 }
 
-func TestRequireSignInRejectsSessionNotSignedIn(t *testing.T) {
-	repo := &fakeRepo{sessions: map[string]*session.Session{}}
-	h := newTestHandler(repo)
-	_, value, err := h.sessions.Create(session.Client{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if rec := serve(h, value); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401", rec.Code)
-	}
-}
-
-func TestRequireSignInPassesPrincipalAndRefreshesCookie(t *testing.T) {
-	repo := &fakeRepo{sessions: map[string]*session.Session{}}
-	h := newTestHandler(repo)
-	old, _, err := h.sessions.Create(session.Client{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rec := serve(h, value)
-	if repo.touched != 1 {
-		t.Fatalf("touched the session %d times, want once", repo.touched)
-	}
-	if rec.Code != http.StatusOK || rec.Body.String() != "user-1" {
-		t.Fatalf("got %d %q, want 200 user-1", rec.Code, rec.Body.String())
-	}
-	cs := rec.Result().Cookies()
-	if len(cs) != 1 || cs[0].Name != cookieName || cs[0].Value != value || cs[0].MaxAge != 3600 {
-		t.Fatalf("cookie not refreshed: %+v", cs)
-	}
-}
-
-func logout(h *Handler, cookie string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
-	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
-	}
+func logout(h *Handler, r *http.Request) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	httpx.Handle(h.Logout).ServeHTTP(rec, req)
+	httpx.Handle(h.Logout).ServeHTTP(rec, r)
 	return rec
 }
 
 func assertClearsCookie(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	cs := rec.Result().Cookies()
-	if rec.Code != http.StatusSeeOther || len(cs) != 1 || cs[0].MaxAge != -1 {
-		t.Fatalf("got %d with cookies %+v, want a redirect that clears the one session cookie", rec.Code, cs)
-	}
+	cookies := rec.Result().Cookies()
+	assert.Equal(t, http.StatusSeeOther, rec.Code)
+	require.Len(t, cookies, 1)
+	assert.Equal(t, -1, cookies[0].MaxAge)
 }
 
-func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
-	repo := &fakeRepo{sessions: map[string]*session.Session{}}
-	h := newTestHandler(repo)
-	old, _, err := h.sessions.Create(session.Client{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := h.sessions.SignIn(old, session.Claims{Subject: "user-1"}, session.Client{})
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestLogout(t *testing.T) {
+	t.Run("ends the session and clears the cookie without extending it", func(t *testing.T) {
+		m := &mockSessions{}
+		s := signedIn("id")
+		m.On("Find", "cookie").Return(s, nil)
+		m.On("SignOut", s).Return(nil)
 
-	assertClearsCookie(t, logout(h, value))
-	if len(repo.sessions) != 0 {
-		t.Fatalf("%d sessions left, want none", len(repo.sessions))
-	}
-	if repo.touched != 0 {
-		t.Fatalf("touched the session %d times on logout, want none", repo.touched)
-	}
+		rec := logout(newHandler(m), request(http.MethodPost, "/logout", "cookie"))
+
+		assertClearsCookie(t, rec)
+		m.AssertExpectations(t)
+	})
+
+	t.Run("without a session it still clears the cookie", func(t *testing.T) {
+		for name, cookie := range map[string]string{"no cookie": "", "unknown cookie": "expired"} {
+			t.Run(name, func(t *testing.T) {
+				m := &mockSessions{}
+				if cookie != "" {
+					m.On("Find", cookie).Return(nil, session.ErrNotFound)
+				}
+
+				rec := logout(newHandler(m), request(http.MethodPost, "/logout", cookie))
+
+				assertClearsCookie(t, rec)
+			})
+		}
+	})
 }
 
-func TestLogoutWithoutASessionStillClearsTheCookie(t *testing.T) {
-	repo := &fakeRepo{sessions: map[string]*session.Session{}}
-	h := newTestHandler(repo)
+func login(h *Handler, r *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	httpx.Handle(h.Login).ServeHTTP(rec, r)
+	return rec
+}
 
-	assertClearsCookie(t, logout(h, ""))
-	assertClearsCookie(t, logout(h, "expired-or-unknown"))
-	if repo.created != 0 {
-		t.Fatalf("created %d sessions, want none", repo.created)
-	}
+// assertAuthRedirect checks that the browser is sent to the provider with the
+// state, the nonce and the PKCE challenge of pending.
+func assertAuthRedirect(t *testing.T, rec *httptest.ResponseRecorder, pending *session.PendingAuth) {
+	t.Helper()
+	require.Equal(t, http.StatusSeeOther, rec.Code)
+	u, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	q := u.Query()
+	assert.Equal(t, pending.State, q.Get("state"))
+	assert.Equal(t, pending.Nonce, q.Get("nonce"))
+	assert.Equal(t, "S256", q.Get("code_challenge_method"))
+	assert.Equal(t, oauth2.S256ChallengeFromVerifier(pending.CodeVerifier), q.Get("code_challenge"))
+}
+
+func TestLogin(t *testing.T) {
+	pending := &session.PendingAuth{State: "state", Nonce: "nonce", CodeVerifier: "verifier"}
+
+	t.Run("a browser with no session gets one, and its cookie", func(t *testing.T) {
+		m := &mockSessions{}
+		s := &session.Session{ID: "id"}
+		m.On("Create", browser).Return(s, "new-cookie", nil)
+		m.On("StartAuth", s).Return(pending, nil)
+
+		rec := login(newHandler(m), request(http.MethodGet, "/login", ""))
+
+		assertAuthRedirect(t, rec, pending)
+		cookies := rec.Result().Cookies()
+		require.Len(t, cookies, 1)
+		assert.Equal(t, "new-cookie", cookies[0].Value)
+	})
+
+	t.Run("an existing session is kept, extended, and its cookie refreshed", func(t *testing.T) {
+		m := &mockSessions{}
+		s := &session.Session{ID: "id"}
+		m.On("Find", "cookie").Return(s, nil)
+		m.On("Touch", s, browser).Return(nil, nil)
+		m.On("StartAuth", s).Return(pending, nil)
+
+		rec := login(newHandler(m), request(http.MethodGet, "/login", "cookie"))
+
+		assertAuthRedirect(t, rec, pending)
+		cookies := rec.Result().Cookies()
+		require.Len(t, cookies, 1)
+		assert.Equal(t, "cookie", cookies[0].Value)
+	})
+}
+
+func callback(h *Handler, r *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	httpx.Handle(h.Callback).ServeHTTP(rec, r)
+	return rec
+}
+
+// The cases here end before the token exchange. None of them signs in or
+// extends the session.
+func TestCallback(t *testing.T) {
+	t.Run("without a session it answers 400", func(t *testing.T) {
+		for name, cookie := range map[string]string{"no cookie": "", "unknown cookie": "expired"} {
+			t.Run(name, func(t *testing.T) {
+				m := &mockSessions{}
+				if cookie != "" {
+					m.On("Find", cookie).Return(nil, session.ErrNotFound)
+				}
+
+				rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=s&code=x", cookie))
+
+				assert.Equal(t, http.StatusBadRequest, rec.Code)
+			})
+		}
+	})
+
+	t.Run("a state that is not pending", func(t *testing.T) {
+		tests := []struct {
+			name         string
+			session      *session.Session
+			wantCode     int
+			wantLocation string
+		}{
+			{"from a signed-in browser goes back to /", signedIn("id"), http.StatusSeeOther, "/"},
+			{"from a browser not signed in is a 400", &session.Session{ID: "id"}, http.StatusBadRequest, ""},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				m := &mockSessions{}
+				m.On("Find", "cookie").Return(tt.session, nil)
+				m.On("TakeAuth", tt.session, "stale").Return(nil, false, nil)
+
+				rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=stale&code=x", "cookie"))
+
+				assert.Equal(t, tt.wantCode, rec.Code)
+				assert.Equal(t, tt.wantLocation, rec.Header().Get("Location"))
+			})
+		}
+	})
+
+	t.Run("an error from the provider is a 400", func(t *testing.T) {
+		m := &mockSessions{}
+		s := &session.Session{ID: "id"}
+		m.On("Find", "cookie").Return(s, nil)
+		m.On("TakeAuth", s, "state").Return(&session.PendingAuth{State: "state"}, true, nil)
+
+		rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=state&error=access_denied", "cookie"))
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+		assert.Contains(t, rec.Body.String(), "authorization failed: access_denied")
+	})
 }

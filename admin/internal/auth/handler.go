@@ -4,6 +4,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -12,8 +13,20 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
+// sessionManager is the part of session.Manager that Handler uses.
+type sessionManager interface {
+	Find(cookieValue string) (*session.Session, error)
+	Touch(s *session.Session, c session.Client) (changed *session.Client, err error)
+	Create(c session.Client) (*session.Session, string, error)
+	SignIn(old *session.Session, claims session.Claims, c session.Client) (cookieValue string, err error)
+	SignOut(s *session.Session) error
+	StartAuth(s *session.Session) (*session.PendingAuth, error)
+	TakeAuth(s *session.Session, state string) (*session.PendingAuth, bool, error)
+	TTL() time.Duration
+}
+
 type Handler struct {
-	sessions *session.Manager
+	sessions sessionManager
 	oauth2   oauth2.Config
 	verifier *oidc.IDTokenVerifier
 	secure   bool

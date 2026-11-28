@@ -4,8 +4,8 @@ HOSTS_MARK = \# load-balancer
 
 # Rebuild and restart only the admin service.
 admin:
-	docker compose down admin
 	docker compose build admin
+	docker compose down admin
 	docker compose up -d admin
 
 # Run the admin tests. The ones that use postgres need TEST_DB_DSN; without it
