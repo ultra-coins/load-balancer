@@ -92,9 +92,7 @@ func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 		start = make(chan struct{})
 	)
 	for range callers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 			_, ok, err := repo.TakePending("session", p.State, time.Now().Add(-time.Minute))
 			if err != nil {
@@ -106,7 +104,7 @@ func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 				wins++
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()
