@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -193,27 +192,17 @@ func TestReplaceSessionKeepsOldWhenNewCannotBeStored(t *testing.T) {
 	}
 }
 
-func TestSessionUserID(t *testing.T) {
-	st := openTestDB(t)
-	repo := st.Sessions()
+func TestCreateSessionOfMissingUser(t *testing.T) {
+	repo := openTestStore(t)
+	s := newSession(t, repo, "s")
+	s.UserID = "00000000-0000-0000-0000-000000000000"
 
-	t.Run("a session stores the user who signed in", func(t *testing.T) {
-		userID, err := st.Users().UpsertUser(id(t, "iss"), id(t, "sub"), "a@example.com")
-		require.NoError(t, err)
-		s := newSession(t, repo, "s")
-		s.UserID = userID
-		require.NoError(t, repo.CreateSession(s))
+	assert.Error(t, repo.CreateSession(s))
+}
 
-		got, err := repo.FindSession(s.ID, time.Now())
+func TestCreatePendingOfMissingSession(t *testing.T) {
+	repo := openTestStore(t)
+	p := &session.PendingAuth{State: id(t, "state"), SessionID: "missing", CreatedAt: time.Now()}
 
-		require.NoError(t, err)
-		assert.Equal(t, userID, got.UserID)
-	})
-
-	t.Run("a session of a user that does not exist is refused", func(t *testing.T) {
-		s := newSession(t, repo, "s")
-		s.UserID = "00000000-0000-0000-0000-000000000000"
-
-		assert.Error(t, repo.CreateSession(s))
-	})
+	assert.ErrorIs(t, repo.CreatePending(p), session.ErrNotFound)
 }

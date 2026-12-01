@@ -16,14 +16,23 @@ type UserStore struct {
 
 func (r *UserStore) UpsertUser(issuer, subject, email string) (string, error) {
 	u := user.User{Issuer: issuer, Subject: subject, Email: email}
-	err := r.db.Clauses(clause.OnConflict{
+	res := r.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "issuer"}, {Name: "subject"}},
 		DoUpdates: clause.AssignmentColumns([]string{"email"}),
-	}).Create(&u).Error
-	if err != nil {
-		return "", err
+		Where: clause.Where{Exprs: []clause.Expression{
+			clause.Expr{SQL: `"users"."email" IS DISTINCT FROM excluded."email"`},
+		}},
+	}).Create(&u)
+	if res.Error != nil {
+		return "", res.Error
 	}
-	return u.ID, nil
+	if res.RowsAffected == 1 {
+		return u.ID, nil
+	}
+	// The user is stored with this email already.
+	var stored user.User
+	err := r.db.Select("id").Where("issuer = ? AND subject = ?", issuer, subject).Take(&stored).Error
+	return stored.ID, err
 }
 
 func (r *UserStore) FindUser(id string) (*user.User, error) {

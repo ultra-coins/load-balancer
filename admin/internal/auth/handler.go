@@ -48,7 +48,7 @@ func New(ctx context.Context, c conf.Conf, sessions *session.Manager, users user
 			ClientSecret: c.OIDC.ClientSecret,
 			RedirectURL:  c.RedirectURL(),
 			Endpoint:     provider.Endpoint(),
-			Scopes:       []string{oidc.ScopeOpenID, oidc.ScopeProfile, oidc.ScopeEmail},
+			Scopes:       []string{oidc.ScopeOpenID, oidc.ScopeEmail},
 		},
 		verifier: provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID}),
 		secure:   c.Secure(),

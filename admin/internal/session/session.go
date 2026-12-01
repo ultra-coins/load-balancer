@@ -5,8 +5,6 @@ package session
 import (
 	"errors"
 	"time"
-
-	"github.com/appare45/load-balancer/internal/user"
 )
 
 // ErrNotFound is returned by a Repository for a missing or expired session.
@@ -17,8 +15,7 @@ type Session struct {
 	ID string `gorm:"primaryKey"`
 
 	// UserID is the user who completed a sign-in in this session; empty before.
-	UserID string     `gorm:"type:uuid;default:null"`
-	User   *user.User `gorm:"constraint:OnDelete:CASCADE"`
+	UserID string `gorm:"type:uuid;default:null"`
 
 	// Client is the client this session was last used from.
 	Client Client `gorm:"embedded;embeddedPrefix:client_"`
@@ -38,9 +35,8 @@ func (s *Session) SignedIn() bool { return s.UserID != "" }
 
 // PendingAuth is an authorization that has been started and not yet completed.
 type PendingAuth struct {
-	State        string   `gorm:"primaryKey"`
-	SessionID    string   `gorm:"index"`
-	Session      *Session `gorm:"constraint:OnDelete:CASCADE"`
+	State        string `gorm:"primaryKey"`
+	SessionID    string `gorm:"index"`
 	Nonce        string
 	CodeVerifier string
 	CreatedAt    time.Time

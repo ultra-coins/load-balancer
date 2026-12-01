@@ -57,6 +57,11 @@ func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session
 	if s != nil {
 		return s, h.keepAlive(w, r, s)
 	}
+	return h.create(w, r)
+}
+
+// create stores a new session for this browser and sets its cookie.
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
 	cl := clientOf(r)
 	s, value, err := h.sessions.Create(cl)
 	if err != nil {

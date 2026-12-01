@@ -197,6 +197,24 @@ func TestLogin(t *testing.T) {
 		require.Len(t, cookies, 1)
 		assert.Equal(t, "cookie", cookies[0].Value)
 	})
+
+	t.Run("a session deleted before the authorization starts is replaced", func(t *testing.T) {
+		m := &mockSessions{}
+		gone := &session.Session{ID: "gone"}
+		s := &session.Session{ID: "id"}
+		m.On("Find", "cookie").Return(gone, nil)
+		m.On("Touch", gone, browser).Return(nil, nil)
+		m.On("StartAuth", gone).Return(nil, session.ErrNotFound)
+		m.On("Create", browser).Return(s, "new-cookie", nil)
+		m.On("StartAuth", s).Return(pending, nil)
+
+		rec := login(newHandler(m), request(http.MethodGet, "/login", "cookie"))
+
+		assertAuthRedirect(t, rec, pending)
+		cookies := rec.Result().Cookies()
+		require.NotEmpty(t, cookies)
+		assert.Equal(t, "new-cookie", cookies[len(cookies)-1].Value)
+	})
 }
 
 func callback(h *Handler, r *http.Request) *httptest.ResponseRecorder {

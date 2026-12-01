@@ -58,7 +58,8 @@ func (m *Manager) Create(c Client) (*Session, string, error) {
 }
 
 // StartAuth records a new authorization on the session and returns the state,
-// nonce and PKCE verifier to send with it.
+// nonce and PKCE verifier to send with it. It returns ErrNotFound if s has
+// been deleted.
 func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 	p := &PendingAuth{
 		State:     randomString(),

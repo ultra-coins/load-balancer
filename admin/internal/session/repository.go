@@ -18,6 +18,8 @@ type Repository interface {
 	// DeleteSession deletes the session and its pending authorizations.
 	DeleteSession(id string) error
 
+	// CreatePending stores p, or returns ErrNotFound if its session does not
+	// exist.
 	CreatePending(p *PendingAuth) error
 	// TakePending removes and returns the authorization the session started
 	// under state, if it was created after notBefore. Removal is atomic.

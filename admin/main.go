@@ -32,7 +32,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err := web.Run(*c, a, st.Users()); err != nil {
+	if err := web.Run(*c, a); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -4,11 +4,15 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/appare45/load-balancer/internal/session"
 )
+
+// foreignKeyViolation is the SQLSTATE of a foreign key violation.
+const foreignKeyViolation = "23503"
 
 // SessionStore is a session.Repository on gorm. Get one from Store.Sessions.
 type SessionStore struct {
@@ -59,7 +63,11 @@ func deleteSession(tx *gorm.DB, id string) error {
 }
 
 func (r *SessionStore) CreatePending(p *session.PendingAuth) error {
-	return r.db.Create(p).Error
+	err := r.db.Create(p).Error
+	if e, ok := errors.AsType[*pgconn.PgError](err); ok && e.Code == foreignKeyViolation {
+		return session.ErrNotFound
+	}
+	return err
 }
 
 func (r *SessionStore) TakePending(sessionID, state string, notBefore time.Time) (*session.PendingAuth, bool, error) {
