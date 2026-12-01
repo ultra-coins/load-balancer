@@ -8,9 +8,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
 
+	"github.com/appare45/load-balancer/internal/db"
 	"github.com/appare45/load-balancer/internal/session"
 )
 
@@ -31,11 +30,11 @@ func openTestDB(t *testing.T) *Store {
 		}
 		t.Skip("TEST_DB_DSN is not set; skipping the test that uses postgres")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	conn, err := db.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := New(db)
+	st, err := New(conn)
 	if err != nil {
 		t.Fatal(err)
 	}

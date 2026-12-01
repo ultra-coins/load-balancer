@@ -8,5 +8,5 @@ import (
 
 // Open connects to postgres with the given DSN.
 func Open(dsn string) (*gorm.DB, error) {
-	return gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	return gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
 }
