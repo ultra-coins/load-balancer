@@ -5,6 +5,8 @@ package session
 import (
 	"errors"
 	"time"
+
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 // ErrNotFound is returned by a Repository for a missing or expired session.
@@ -15,7 +17,8 @@ type Session struct {
 	ID string `gorm:"primaryKey"`
 
 	// UserID is the user who completed a sign-in in this session; empty before.
-	UserID string
+	UserID string     `gorm:"type:uuid;default:null"`
+	User   *user.User `gorm:"constraint:OnDelete:CASCADE"`
 
 	// Client is the client this session was last used from.
 	Client Client `gorm:"embedded;embeddedPrefix:client_"`

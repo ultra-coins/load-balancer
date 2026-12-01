@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -177,4 +179,29 @@ func TestReplaceSessionKeepsOldWhenNewCannotBeStored(t *testing.T) {
 	if _, err := repo.FindSession(old.ID, time.Now()); err != nil {
 		t.Fatalf("the old session was lost with the failed replace: %v", err)
 	}
+}
+
+func TestSessionUserID(t *testing.T) {
+	st := openTestDB(t)
+	repo := st.Sessions()
+
+	t.Run("a session stores the user who signed in", func(t *testing.T) {
+		userID, err := st.Users().UpsertUser(id(t, "iss"), id(t, "sub"), "a@example.com")
+		require.NoError(t, err)
+		s := newSession(t, repo, "s")
+		s.UserID = userID
+		require.NoError(t, repo.CreateSession(s))
+
+		got, err := repo.FindSession(s.ID, time.Now())
+
+		require.NoError(t, err)
+		assert.Equal(t, userID, got.UserID)
+	})
+
+	t.Run("a session of a user that does not exist is refused", func(t *testing.T) {
+		s := newSession(t, repo, "s")
+		s.UserID = "00000000-0000-0000-0000-000000000000"
+
+		assert.Error(t, repo.CreateSession(s))
+	})
 }
