@@ -3,7 +3,13 @@
 // kept up to date. Storage is behind Repository.
 package user
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+// ErrNotFound is returned by a Repository for a missing user.
+var ErrNotFound = errors.New("user not found")
 
 // User is a person who has completed a sign-in.
 type User struct {
@@ -21,6 +27,8 @@ type User struct {
 // Repository stores users.
 type Repository interface {
 	// UpsertUser stores the user identified by issuer and subject, or sets the
-	// email of the one already stored.
-	UpsertUser(issuer, subject, email string) error
+	// email of the one already stored. It returns the user's id.
+	UpsertUser(issuer, subject, email string) (id string, err error)
+	// FindUser returns the user with id, or ErrNotFound.
+	FindUser(id string) (*User, error)
 }

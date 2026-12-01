@@ -40,8 +40,8 @@ func (h *Handler) keepAlive(w http.ResponseWriter, r *http.Request, s *session.S
 		return err
 	}
 	if changed != nil && changed.IP != cl.IP && changed.UserAgent != cl.UserAgent {
-		log.Printf("session used from a different client: session=%.8s subject=%q ip=%q->%q user_agent=%q->%q",
-			s.ID, s.Subject, changed.IP, cl.IP, changed.UserAgent, cl.UserAgent)
+		log.Printf("session used from a different client: session=%.8s user=%q ip=%q->%q user_agent=%q->%q",
+			s.ID, s.UserID, changed.IP, cl.IP, changed.UserAgent, cl.UserAgent)
 	}
 	h.refreshCookie(w, r)
 	return nil

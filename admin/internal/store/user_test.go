@@ -10,23 +10,25 @@ import (
 )
 
 func TestUpsertUser(t *testing.T) {
-	st := openTestDB(t)
-	repo := st.Users()
+	repo := openTestDB(t).Users()
 	issuer, subject := id(t, "iss"), id(t, "sub")
 
-	users := func() []user.User {
-		var us []user.User
-		require.NoError(t, st.db.Where("issuer = ? AND subject = ?", issuer, subject).Find(&us).Error)
-		return us
-	}
+	first, err := repo.UpsertUser(issuer, subject, "old@example.com")
+	require.NoError(t, err)
 
-	require.NoError(t, repo.UpsertUser(issuer, subject, "old@example.com"))
-	first := users()
-	require.Len(t, first, 1)
+	second, err := repo.UpsertUser(issuer, subject, "new@example.com")
+	require.NoError(t, err)
+	assert.Equal(t, first, second, "the same issuer and subject is the same user")
 
-	require.NoError(t, repo.UpsertUser(issuer, subject, "new@example.com"))
-	second := users()
-	require.Len(t, second, 1, "the same issuer and subject is the same user")
-	assert.Equal(t, first[0].ID, second[0].ID)
-	assert.Equal(t, "new@example.com", second[0].Email, "the email follows the latest sign-in")
+	u, err := repo.FindUser(first)
+	require.NoError(t, err)
+	assert.Equal(t, "new@example.com", u.Email, "the email follows the latest sign-in")
+}
+
+func TestFindUserNotFound(t *testing.T) {
+	repo := openTestDB(t).Users()
+
+	_, err := repo.FindUser("00000000-0000-0000-0000-000000000000")
+
+	assert.ErrorIs(t, err, user.ErrNotFound)
 }

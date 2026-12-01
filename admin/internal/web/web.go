@@ -10,11 +10,12 @@ import (
 	"github.com/appare45/load-balancer/internal/client"
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/httpx"
+	"github.com/appare45/load-balancer/internal/user"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func Run(c conf.Conf, a *auth.Handler) error {
+func Run(c conf.Conf, a *auth.Handler, users user.Repository) error {
 	r := chi.NewRouter()
 	r.Use(client.Middleware(c.Proxy.TrustedProxies, c.Proxy.ClientIPHeader))
 	r.Use(middleware.Logger)
@@ -27,7 +28,7 @@ func Run(c conf.Conf, a *auth.Handler) error {
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
-		r.Get("/me", httpx.Handle(me))
+		r.Get("/me", httpx.Handle(me(users)))
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	log.Printf("Starting server on %s", addr)
@@ -37,11 +38,16 @@ func Run(c conf.Conf, a *auth.Handler) error {
 	return nil
 }
 
-func me(w http.ResponseWriter, r *http.Request) error {
-	p := auth.FromContext(r.Context())
-	return json.NewEncoder(w).Encode(map[string]string{
-		"sub":   p.Subject,
-		"name":  p.Name,
-		"email": p.Email,
-	})
+// me answers with the signed-in user.
+func me(users user.Repository) func(w http.ResponseWriter, r *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		u, err := users.FindUser(auth.FromContext(r.Context()).UserID)
+		if err != nil {
+			return fmt.Errorf("finding user: %w", err)
+		}
+		return json.NewEncoder(w).Encode(map[string]string{
+			"id":    u.ID,
+			"email": u.Email,
+		})
+	}
 }

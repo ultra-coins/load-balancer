@@ -19,7 +19,7 @@ type sessionManager interface {
 	Find(cookieValue string) (*session.Session, error)
 	Touch(s *session.Session, c session.Client) (changed *session.Client, err error)
 	Create(c session.Client) (*session.Session, string, error)
-	SignIn(old *session.Session, claims session.Claims, c session.Client) (cookieValue string, err error)
+	SignIn(old *session.Session, userID string, c session.Client) (cookieValue string, err error)
 	SignOut(s *session.Session) error
 	StartAuth(s *session.Session) (*session.PendingAuth, error)
 	TakeAuth(s *session.Session, state string) (*session.PendingAuth, bool, error)

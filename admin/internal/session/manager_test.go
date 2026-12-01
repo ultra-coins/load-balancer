@@ -170,7 +170,6 @@ func TestTakeAuth(t *testing.T) {
 }
 
 func TestSignIn(t *testing.T) {
-	claims := Claims{Subject: "user-1", Name: "Ada", Email: "ada@example.com"}
 	old := &Session{ID: "old-id"}
 
 	m, repo := newManager()
@@ -179,16 +178,14 @@ func TestSignIn(t *testing.T) {
 		Run(func(args mock.Arguments) { stored = args.Get(1).(*Session) }).
 		Return(nil)
 
-	value, err := m.SignIn(old, claims, browser)
+	value, err := m.SignIn(old, "user-1", browser)
 
 	require.NoError(t, err)
 	require.NotNil(t, stored, "the new session was handed to the store")
 	assert.NotEqual(t, old.ID, stored.ID, "the id the browser held before signing in must not carry the user")
 	assert.Equal(t, hash(value), stored.ID, "the store has the hash of the cookie value")
 	assert.True(t, stored.SignedIn())
-	assert.Equal(t, "user-1", stored.Subject)
-	assert.Equal(t, "Ada", stored.Name)
-	assert.Equal(t, "ada@example.com", stored.Email)
+	assert.Equal(t, "user-1", stored.UserID)
 	assert.Equal(t, browser, stored.Client)
 	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }

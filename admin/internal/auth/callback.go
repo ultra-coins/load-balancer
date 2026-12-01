@@ -8,7 +8,6 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/appare45/load-balancer/internal/httpx"
-	"github.com/appare45/load-balancer/internal/session"
 )
 
 // Callback finishes an authorization this browser started.
@@ -58,7 +57,6 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	var claims struct {
-		Name  string `json:"name"`
 		Email string `json:"email"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
@@ -68,20 +66,17 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	if claims.Email == "" {
 		return httpx.Errorf(http.StatusBadRequest, "no email in id_token")
 	}
-	if err := h.users.UpsertUser(idToken.Issuer, idToken.Subject, claims.Email); err != nil {
+	userID, err := h.users.UpsertUser(idToken.Issuer, idToken.Subject, claims.Email)
+	if err != nil {
 		return fmt.Errorf("saving user: %w", err)
 	}
 
 	cl := clientOf(r)
-	value, err := h.sessions.SignIn(sess, session.Claims{
-		Subject: idToken.Subject,
-		Name:    claims.Name,
-		Email:   claims.Email,
-	}, cl)
+	value, err := h.sessions.SignIn(sess, userID, cl)
 	if err != nil {
 		return fmt.Errorf("signing in: %w", err)
 	}
-	log.Printf("session signed in: subject=%q ip=%q user_agent=%q", idToken.Subject, cl.IP, cl.UserAgent)
+	log.Printf("session signed in: user=%q ip=%q user_agent=%q", userID, cl.IP, cl.UserAgent)
 	h.setCookie(w, value)
 
 	http.Redirect(w, r, "/", http.StatusSeeOther)

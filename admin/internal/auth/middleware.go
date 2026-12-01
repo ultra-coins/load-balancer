@@ -11,9 +11,7 @@ import (
 
 // Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
-	Subject string
-	Name    string
-	Email   string
+	UserID string
 }
 
 type sessionKey struct{}
@@ -43,7 +41,7 @@ func FromContext(ctx context.Context) *Principal {
 	if s == nil {
 		return nil
 	}
-	return &Principal{Subject: s.Subject, Name: s.Name, Email: s.Email}
+	return &Principal{UserID: s.UserID}
 }
 
 func sessionFrom(ctx context.Context) *session.Session {
