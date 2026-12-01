@@ -11,6 +11,7 @@ import (
 
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/session"
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 // sessionManager is the part of session.Manager that Handler uses.
@@ -27,19 +28,21 @@ type sessionManager interface {
 
 type Handler struct {
 	sessions sessionManager
+	users    user.Repository
 	oauth2   oauth2.Config
 	verifier *oidc.IDTokenVerifier
 	secure   bool
 }
 
 // New discovers the provider and returns a handler for its login flow.
-func New(ctx context.Context, c conf.Conf, sessions *session.Manager) (*Handler, error) {
+func New(ctx context.Context, c conf.Conf, sessions *session.Manager, users user.Repository) (*Handler, error) {
 	provider, err := oidc.NewProvider(ctx, c.OIDC.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("discovering provider: %w", err)
 	}
 	return &Handler{
 		sessions: sessions,
+		users:    users,
 		oauth2: oauth2.Config{
 			ClientID:     c.OIDC.ClientID,
 			ClientSecret: c.OIDC.ClientSecret,

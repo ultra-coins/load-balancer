@@ -1,0 +1,26 @@
+// Package user holds the people who have signed in. A user is identified by
+// the issuer and subject of its ID token; the email address is an attribute
+// kept up to date. Storage is behind Repository.
+package user
+
+import "time"
+
+// User is a person who has completed a sign-in.
+type User struct {
+	ID string `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+
+	// Issuer and Subject together identify the person.
+	Issuer  string `gorm:"not null;uniqueIndex:idx_users_identity"`
+	Subject string `gorm:"not null;uniqueIndex:idx_users_identity"`
+
+	Email string `gorm:"not null"`
+
+	CreatedAt time.Time
+}
+
+// Repository stores users.
+type Repository interface {
+	// UpsertUser stores the user identified by issuer and subject, or sets the
+	// email of the one already stored.
+	UpsertUser(issuer, subject, email string) error
+}

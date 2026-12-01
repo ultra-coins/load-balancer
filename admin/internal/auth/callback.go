@@ -65,6 +65,13 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "reading claims: %v", err)
 	}
 
+	if claims.Email == "" {
+		return httpx.Errorf(http.StatusBadRequest, "no email in id_token")
+	}
+	if err := h.users.UpsertUser(idToken.Issuer, idToken.Subject, claims.Email); err != nil {
+		return fmt.Errorf("saving user: %w", err)
+	}
+
 	cl := clientOf(r)
 	value, err := h.sessions.SignIn(sess, session.Claims{
 		Subject: idToken.Subject,

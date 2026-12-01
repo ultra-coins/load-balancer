@@ -13,9 +13,15 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// openTestStore returns a store on the postgres named by TEST_DB_DSN. Without
-// it the test is skipped, and fails in CI.
+// openTestStore returns a session store on the postgres named by TEST_DB_DSN.
 func openTestStore(t *testing.T) *SessionStore {
+	t.Helper()
+	return openTestDB(t).Sessions()
+}
+
+// openTestDB returns a Store on the postgres named by TEST_DB_DSN. Without it
+// the test is skipped, and fails in CI.
+func openTestDB(t *testing.T) *Store {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
 	if dsn == "" {
@@ -32,7 +38,7 @@ func openTestStore(t *testing.T) *SessionStore {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st.Sessions()
+	return st
 }
 
 // id returns a unique name for test data.

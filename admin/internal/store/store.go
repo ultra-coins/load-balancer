@@ -6,6 +6,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/appare45/load-balancer/internal/session"
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 // Store gives out the stores of every domain, on one database.
@@ -18,6 +19,7 @@ func New(db *gorm.DB) (*Store, error) {
 	if err := db.AutoMigrate(
 		&session.Session{},
 		&session.PendingAuth{},
+		&user.User{},
 	); err != nil {
 		return nil, err
 	}
@@ -27,4 +29,9 @@ func New(db *gorm.DB) (*Store, error) {
 // Sessions returns the store behind session.Manager.
 func (s *Store) Sessions() *SessionStore {
 	return &SessionStore{db: s.db}
+}
+
+// Users returns the store of users.
+func (s *Store) Users() *UserStore {
+	return &UserStore{db: s.db}
 }
