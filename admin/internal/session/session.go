@@ -38,8 +38,9 @@ func (s *Session) SignedIn() bool { return s.UserID != "" }
 
 // PendingAuth is an authorization that has been started and not yet completed.
 type PendingAuth struct {
-	State        string `gorm:"primaryKey"`
-	SessionID    string `gorm:"index"`
+	State        string   `gorm:"primaryKey"`
+	SessionID    string   `gorm:"index"`
+	Session      *Session `gorm:"constraint:OnDelete:CASCADE"`
 	Nonce        string
 	CodeVerifier string
 	CreatedAt    time.Time

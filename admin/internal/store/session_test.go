@@ -55,6 +55,16 @@ func newSession(t *testing.T, repo *SessionStore, name string) *session.Session 
 	return s
 }
 
+// newStoredSession is newSession, stored.
+func newStoredSession(t *testing.T, repo *SessionStore) *session.Session {
+	t.Helper()
+	s := newSession(t, repo, "s")
+	if err := repo.CreateSession(s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 func newPending(t *testing.T, repo *SessionStore, sessionID string, createdAt time.Time) *session.PendingAuth {
 	t.Helper()
 	p := &session.PendingAuth{State: id(t, "state"), SessionID: sessionID, CreatedAt: createdAt}
@@ -90,7 +100,8 @@ func TestTouchSessionKeepsTheClient(t *testing.T) {
 // Of several callers racing for one state, exactly one gets it.
 func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 	repo := openTestStore(t)
-	p := newPending(t, repo, "session", time.Now())
+	s := newStoredSession(t, repo)
+	p := newPending(t, repo, s.ID, time.Now())
 
 	const callers = 8
 	var (
@@ -102,7 +113,7 @@ func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 	for range callers {
 		wg.Go(func() {
 			<-start
-			_, ok, err := repo.TakePending("session", p.State, time.Now().Add(-time.Minute))
+			_, ok, err := repo.TakePending(s.ID, p.State, time.Now().Add(-time.Minute))
 			if err != nil {
 				t.Error(err)
 				return
@@ -124,16 +135,17 @@ func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 
 func TestTakePendingSkipsWhatItShouldNotTake(t *testing.T) {
 	repo := openTestStore(t)
-	p := newPending(t, repo, "session", time.Now().Add(-20*time.Minute))
+	s := newStoredSession(t, repo)
+	p := newPending(t, repo, s.ID, time.Now().Add(-20*time.Minute))
 
-	if _, ok, err := repo.TakePending("session", p.State, time.Now().Add(-10*time.Minute)); err != nil || ok {
+	if _, ok, err := repo.TakePending(s.ID, p.State, time.Now().Add(-10*time.Minute)); err != nil || ok {
 		t.Fatalf("took an authorization older than notBefore: ok=%v err=%v", ok, err)
 	}
 	if _, ok, err := repo.TakePending("another-session", p.State, time.Now().Add(-time.Hour)); err != nil || ok {
 		t.Fatalf("took another session's authorization: ok=%v err=%v", ok, err)
 	}
 	// Neither miss consumed it.
-	if got, ok, err := repo.TakePending("session", p.State, time.Now().Add(-time.Hour)); err != nil || !ok || got.State != p.State {
+	if got, ok, err := repo.TakePending(s.ID, p.State, time.Now().Add(-time.Hour)); err != nil || !ok || got.State != p.State {
 		t.Fatalf("the authorization was gone after two misses: ok=%v err=%v", ok, err)
 	}
 }

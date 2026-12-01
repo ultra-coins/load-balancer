@@ -23,9 +23,6 @@ func New(db *gorm.DB) (*Store, error) {
 	); err != nil {
 		return nil, err
 	}
-	if err := dropIdentityColumns(db); err != nil {
-		return nil, err
-	}
 	return &Store{db: db}, nil
 }
 
@@ -37,18 +34,4 @@ func (s *Store) Sessions() *SessionStore {
 // Users returns the store of users.
 func (s *Store) Users() *UserStore {
 	return &UserStore{db: s.db}
-}
-
-// dropIdentityColumns removes the identity columns that sessions held before
-// they referred to a user.
-func dropIdentityColumns(db *gorm.DB) error {
-	m := db.Migrator()
-	for _, c := range []string{"subject", "name", "email"} {
-		if m.HasColumn(&session.Session{}, c) {
-			if err := m.DropColumn(&session.Session{}, c); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
