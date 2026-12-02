@@ -19,17 +19,19 @@ type routeService struct {
 }
 
 // CreateRoute connects a domain of the signed-in user to a target group of the
-// same user.
+// same user. The ids are passed on in the canonical form of a UUID.
 func (s routeService) CreateRoute(ctx context.Context, req *connect.Request[adminv1.CreateRouteRequest]) (*connect.Response[adminv1.CreateRouteResponse], error) {
 	m := req.Msg
-	if _, err := uuid.Parse(m.DomainId); err != nil {
+	domainID, err := uuid.Parse(m.DomainId)
+	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid domain id"))
 	}
-	if _, err := uuid.Parse(m.TargetGroupId); err != nil {
+	groupID, err := uuid.Parse(m.TargetGroupId)
+	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid target group id"))
 	}
 
-	r, err := s.routes.Create(auth.FromContext(ctx).UserID, domain.ID(m.DomainId), target.GroupID(m.TargetGroupId))
+	r, err := s.routes.Create(auth.FromContext(ctx).UserID, domain.ID(domainID.String()), target.GroupID(groupID.String()))
 	switch {
 	case errors.Is(err, route.ErrDomainNotFound), errors.Is(err, route.ErrGroupNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, err)

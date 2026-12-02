@@ -34,6 +34,8 @@ func (r *RouteStore) Create(userID user.ID, domainID domain.ID, groupID target.G
 	switch {
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		return nil, route.ErrDuplicate
+	case errors.Is(err, gorm.ErrForeignKeyViolated):
+		return nil, route.ErrDomainNotFound
 	case err != nil:
 		return nil, err
 	}

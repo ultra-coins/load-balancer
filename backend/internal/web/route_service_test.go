@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/authn"
@@ -58,6 +59,21 @@ func TestCreateRoute(t *testing.T) {
 		assert.Equal(t, groupID, res.Msg.Route.TargetGroupId)
 	})
 
+	t.Run("an id in another UUID notation is passed on in the canonical form", func(t *testing.T) {
+		for _, notation := range []string{strings.ToUpper(domainID), "{" + domainID + "}", "urn:uuid:" + domainID} {
+			repo := &fakeRoutes{}
+
+			res, err := routeService{routes: repo}.CreateRoute(ctx, connect.NewRequest(&adminv1.CreateRouteRequest{
+				DomainId:      notation,
+				TargetGroupId: groupID,
+			}))
+
+			require.NoError(t, err)
+			assert.Equal(t, domain.ID(domainID), repo.domainID)
+			assert.Equal(t, domainID, res.Msg.Route.DomainId)
+		}
+	})
+
 	t.Run("an id that is not a uuid is invalid argument and is not stored", func(t *testing.T) {
 		for _, r := range []*adminv1.CreateRouteRequest{
 			{DomainId: "x", TargetGroupId: groupID},
@@ -78,7 +94,7 @@ func TestCreateRoute(t *testing.T) {
 	}{
 		"a missing domain is not found":       {route.ErrDomainNotFound, connect.CodeNotFound},
 		"a missing target group is not found": {route.ErrGroupNotFound, connect.CodeNotFound},
-		"an existing route is already exists": {route.ErrDuplicate, connect.CodeAlreadyExists},
+		"a duplicate route is AlreadyExists":  {route.ErrDuplicate, connect.CodeAlreadyExists},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := routeService{routes: &fakeRoutes{err: tc.err}}.CreateRoute(ctx, req)

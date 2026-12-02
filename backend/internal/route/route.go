@@ -12,7 +12,9 @@ import (
 )
 
 var (
-	// ErrDomainNotFound is returned when the user has no domain with that id.
+	// ErrDomainNotFound is returned when the user has no domain with that id,
+	// or when the domain or the target group is deleted while the route is
+	// being stored.
 	ErrDomainNotFound = errors.New("domain not found")
 	// ErrGroupNotFound is returned when the user has no target group with that id.
 	ErrGroupNotFound = errors.New("target group not found")
