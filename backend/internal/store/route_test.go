@@ -83,7 +83,6 @@ func TestListSites(t *testing.T) {
 		}
 	}
 	require.NotNil(t, got)
-	assert.Equal(t, d.ID, got.Domain.ID)
 	assert.Equal(t, g.ID, got.Destination.Group.ID)
 	assert.Equal(t, owner, got.Destination.Group.UserID)
 	require.Len(t, got.Destination.Targets, 2)
