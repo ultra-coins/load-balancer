@@ -5,8 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/appare45/load-balancer/internal/httpx"
-	"github.com/appare45/load-balancer/internal/session"
+	"connectrpc.com/authn"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
@@ -15,43 +14,45 @@ type Principal struct {
 	UserID string
 }
 
-type sessionKey struct{}
-
-// RequireSignIn answers 401 to browsers that are not signed in, and puts the
-// Principal in the request's context for FromContext.
+// RequireSignIn answers unauthenticated to browsers that are not signed in, and
+// puts the Principal in the request's context for FromContext. It extends the
+// session and refreshes its cookie for those that are.
 func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
-	return httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		sess, err := h.find(r)
-		if err != nil {
-			return fmt.Errorf("loading session: %w", err)
-		}
-		if sess == nil || !sess.SignedIn() {
-			return httpx.Errorf(http.StatusUnauthorized, "not signed in")
-		}
-		if err := h.keepAlive(w, r, sess); err != nil {
-			return fmt.Errorf("keeping session alive: %w", err)
-		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, sess)))
-		return nil
+	return authn.NewMiddleware(h.authenticate).Wrap(h.refreshCookieOnSuccess(next))
+}
+
+// authenticate returns the Principal of the signed-in session of r and extends
+// the session.
+func (h *Handler) authenticate(_ context.Context, r *http.Request) (any, error) {
+	sess, err := h.find(r)
+	if err != nil {
+		return nil, fmt.Errorf("loading session: %w", err)
+	}
+	if sess == nil || !sess.SignedIn() {
+		return nil, authn.Errorf("not signed in")
+	}
+	if err := h.touch(r, sess); err != nil {
+		return nil, fmt.Errorf("extending session: %w", err)
+	}
+	return &Principal{UserID: sess.UserID}, nil
+}
+
+// refreshCookieOnSuccess sends the session cookie again for a full TTL.
+func (h *Handler) refreshCookieOnSuccess(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.refreshCookie(w, r)
+		next.ServeHTTP(w, r)
 	})
 }
 
 // FromContext returns the Principal that RequireSignIn stored in ctx.
 func FromContext(ctx context.Context) *Principal {
-	s := sessionFrom(ctx)
-	if s == nil {
-		return nil
-	}
-	return &Principal{UserID: s.UserID}
+	p, _ := authn.GetInfo(ctx).(*Principal)
+	return p
 }
 
 // User returns the signed-in user of a request behind RequireSignIn, or
 // user.ErrNotFound if it has been deleted.
 func (h *Handler) User(ctx context.Context) (*user.User, error) {
 	return h.users.FindUser(FromContext(ctx).UserID)
-}
-
-func sessionFrom(ctx context.Context) *session.Session {
-	s, _ := ctx.Value(sessionKey{}).(*session.Session)
-	return s
 }
