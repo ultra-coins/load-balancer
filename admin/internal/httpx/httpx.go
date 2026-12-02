@@ -4,7 +4,7 @@ package httpx
 import (
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -38,7 +38,7 @@ func Handle(h HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }

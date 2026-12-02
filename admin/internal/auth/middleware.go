@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"connectrpc.com/authn"
@@ -43,7 +43,7 @@ func (h *Handler) authenticate(_ context.Context, r *http.Request) (any, error) 
 // internalError logs err and returns an internal error that does not tell the
 // client its cause.
 func internalError(r *http.Request, err error) error {
-	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
 

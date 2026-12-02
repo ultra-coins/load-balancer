@@ -2,7 +2,7 @@ package auth
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/appare45/load-balancer/internal/client"
@@ -49,8 +49,8 @@ func (h *Handler) touch(r *http.Request, s *session.Session) error {
 		return err
 	}
 	if changed != nil && changed.IP != cl.IP && changed.UserAgent != cl.UserAgent {
-		log.Printf("session used from a different client: session=%.8s user=%q ip=%q->%q user_agent=%q->%q",
-			s.ID, s.UserID, changed.IP, cl.IP, changed.UserAgent, cl.UserAgent)
+		slog.Warn("session used from a different client", "session", logID(s.ID), "user", s.UserID,
+			"ip_was", changed.IP, "ip", cl.IP, "user_agent_was", changed.UserAgent, "user_agent", cl.UserAgent)
 	}
 	return nil
 }
@@ -75,7 +75,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) (*session.Sessi
 	if err != nil {
 		return nil, err
 	}
-	log.Printf("session created: session=%.8s ip=%q user_agent=%q", s.ID, cl.IP, cl.UserAgent)
+	slog.Info("session created", "session", logID(s.ID), "ip", cl.IP, "user_agent", cl.UserAgent)
 	h.setCookie(w, value)
 	return s, nil
 }
@@ -108,4 +108,9 @@ func (h *Handler) clearCookie(w http.ResponseWriter) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
+}
+
+// logID returns the head of a session id, enough to tell sessions apart in logs.
+func logID(id string) string {
+	return id[:min(8, len(id))]
 }
