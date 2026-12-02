@@ -10,6 +10,7 @@ import (
 var (
 	_ domain.Repository  = (*DomainStore)(nil)
 	_ route.Repository   = (*RouteStore)(nil)
+	_ route.SiteReader   = (*RouteStore)(nil)
 	_ session.Repository = (*SessionStore)(nil)
 	_ user.Repository    = (*UserStore)(nil)
 )

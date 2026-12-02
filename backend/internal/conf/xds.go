@@ -16,6 +16,9 @@ type XDSConf struct {
 	ClusterName  string `env:"XDS_CLUSTER_NAME" envDefault:"proxy_cluster"`
 	RouteName    string `env:"XDS_ROUTE_NAME" envDefault:"local_route"`
 	ListenerName string `env:"XDS_LISTENER_NAME" envDefault:"listener_0"`
+	// HostSuffix is the DNS zone the domains are served under: a domain is
+	// served on <name>-<id>.<HostSuffix>.
+	HostSuffix string `env:"XDS_HOST_SUFFIX" envDefault:"lb.local"`
 	// ListenerPort is where envoy accepts the proxied traffic.
 	ListenerPort uint32 `env:"XDS_LISTENER_PORT" envDefault:"10000"`
 

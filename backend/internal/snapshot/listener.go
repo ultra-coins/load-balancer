@@ -1,4 +1,4 @@
-package xds
+package snapshot
 
 import (
 	"google.golang.org/protobuf/types/known/anypb"
@@ -12,7 +12,8 @@ import (
 	"github.com/appare45/load-balancer/internal/conf"
 )
 
-func makeHTTPListener(c conf.XDSConf) *listener.Listener {
+// HTTPListener returns the listener that serves the routes of c.RouteName.
+func HTTPListener(c conf.XDSConf) *listener.Listener {
 	routerConfig, _ := anypb.New(&router.Router{})
 	manager := &hcm.HttpConnectionManager{
 		CodecType:  hcm.HttpConnectionManager_AUTO,
