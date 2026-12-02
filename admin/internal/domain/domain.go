@@ -20,6 +20,8 @@ const MaxNameLength = 20
 // starts with "xn--", which marks an encoded label.
 var ErrInvalidName = errors.New("invalid domain name")
 
+// validName is dns1123LabelFmt of k8s.io/apimachinery/pkg/util/validation,
+// copied from there: an RFC 1123 label.
 var validName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 
 // ID identifies a Domain.
