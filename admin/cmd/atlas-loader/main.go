@@ -14,6 +14,7 @@ import (
 	"ariga.io/atlas-provider-gorm/gormschema"
 
 	"github.com/appare45/load-balancer/internal/session"
+	"github.com/appare45/load-balancer/internal/target"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
@@ -33,8 +34,24 @@ type PendingAuth struct {
 
 func (PendingAuth) TableName() string { return "pending_auths" }
 
+// Group is target.Group with its foreign key to users.
+type Group struct {
+	target.Group
+	User *user.User `gorm:"foreignKey:UserID;references:ID;constraint:OnDelete:CASCADE"`
+}
+
+func (Group) TableName() string { return "target_groups" }
+
+// Target is target.Target with its foreign key to target groups.
+type Target struct {
+	target.Target
+	Group *target.Group `gorm:"foreignKey:TargetGroupID;references:ID;constraint:OnDelete:CASCADE"`
+}
+
+func (Target) TableName() string { return "targets" }
+
 func main() {
-	stmts, err := gormschema.New("postgres").Load(&user.User{}, &Session{}, &PendingAuth{})
+	stmts, err := gormschema.New("postgres").Load(&user.User{}, &Session{}, &PendingAuth{}, &Group{}, &Target{})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to load gorm schema: %v\n", err)
 		os.Exit(1)
