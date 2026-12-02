@@ -1,0 +1,43 @@
+package conf
+
+import (
+	"time"
+
+	"github.com/caarlos0/env/v11"
+)
+
+// XDSConf configures the xDS control plane.
+type XDSConf struct {
+	// Port is where the xDS management server listens.
+	Port uint `env:"XDS_PORT" envDefault:"18000"`
+	// NodeID is the node ID envoy identifies itself with.
+	NodeID string `env:"XDS_NODE_ID" envDefault:"load-balancer-envoy"`
+
+	ClusterName  string `env:"XDS_CLUSTER_NAME" envDefault:"proxy_cluster"`
+	RouteName    string `env:"XDS_ROUTE_NAME" envDefault:"local_route"`
+	ListenerName string `env:"XDS_LISTENER_NAME" envDefault:"listener_0"`
+	// ListenerPort is where envoy accepts the proxied traffic.
+	ListenerPort uint32 `env:"XDS_LISTENER_PORT" envDefault:"10000"`
+
+	// GRPC bounds the streams and connections of the management server. The
+	// gRPC default of a few streams per connection starves a proxy that
+	// multiplexes its requests over one connection.
+	GRPC GRPCConf
+}
+
+// GRPCConf configures the gRPC server of the management server.
+type GRPCConf struct {
+	MaxConcurrentStreams uint32        `env:"XDS_GRPC_MAX_CONCURRENT_STREAMS" envDefault:"1000000"`
+	KeepaliveTime        time.Duration `env:"XDS_GRPC_KEEPALIVE_TIME" envDefault:"30s"`
+	KeepaliveTimeout     time.Duration `env:"XDS_GRPC_KEEPALIVE_TIMEOUT" envDefault:"5s"`
+	KeepaliveMinTime     time.Duration `env:"XDS_GRPC_KEEPALIVE_MIN_TIME" envDefault:"30s"`
+}
+
+// NewXDSConf reads the xDS configuration from the environment.
+func NewXDSConf() (*XDSConf, error) {
+	var c XDSConf
+	if err := env.Parse(&c); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
