@@ -11,11 +11,12 @@ import (
 	"github.com/appare45/load-balancer/internal/client"
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/httpx"
+	"github.com/appare45/load-balancer/internal/target"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httplog/v3"
 )
 
-func Run(c conf.Conf, a *auth.Handler) error {
+func Run(c conf.Conf, a *auth.Handler, targets target.Repository) error {
 	r := chi.NewRouter()
 	r.Use(client.Middleware(c.Proxy.TrustedProxies, c.Proxy.ClientIPHeader))
 	r.Use(httplog.RequestLogger(slog.Default(), nil))
@@ -30,6 +31,8 @@ func Run(c conf.Conf, a *auth.Handler) error {
 		r.Use(a.RequireSignIn)
 		opts := connect.WithInterceptors(hideInternalErrors())
 		path, h := adminv1connect.NewUserServiceHandler(userService{auth: a}, opts)
+		r.Mount(path, h)
+		path, h = adminv1connect.NewTargetServiceHandler(targetService{targets: targets}, opts)
 		r.Mount(path, h)
 	})
 	addr := fmt.Sprintf(":%d", c.Port)

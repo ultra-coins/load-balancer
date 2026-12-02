@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+
+message TargetAddress {
+  string ip = 1;
+  int32 port = 2;
+}
+
+message Target {
+  string id = 1;
+  string ip = 2;
+  int32 port = 3;
+}
+
+message TargetGroup {
+  string id = 1;
+  string name = 2;
+  repeated Target targets = 3;
+}
+
+message CreateTargetGroupRequest {
+  string name = 1;
+  repeated TargetAddress targets = 2;
+}
+
+message CreateTargetGroupResponse {
+  TargetGroup target_group = 1;
+}
+
+service TargetService {
+  // CreateTargetGroup creates a target group of the signed-in user together
+  // with its targets.
+  rpc CreateTargetGroup(CreateTargetGroupRequest) returns (CreateTargetGroupResponse);
+}

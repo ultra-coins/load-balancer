@@ -33,3 +33,8 @@ func TestTargetValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestGroupValidate(t *testing.T) {
+	assert.NoError(t, Group{Name: "web"}.Validate())
+	assert.ErrorIs(t, Group{}.Validate(), ErrInvalidName)
+}

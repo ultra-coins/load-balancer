@@ -26,3 +26,8 @@ func (s *Store) Sessions() *SessionStore {
 func (s *Store) Users() *UserStore {
 	return &UserStore{db: s.db}
 }
+
+// Targets returns the store of target groups and targets.
+func (s *Store) Targets() *TargetStore {
+	return &TargetStore{db: s.db}
+}

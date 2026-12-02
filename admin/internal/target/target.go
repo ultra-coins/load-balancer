@@ -12,6 +12,11 @@ import (
 )
 
 var (
+	// ErrDuplicateName is returned when the user already has a target group
+	// with that name.
+	ErrDuplicateName = errors.New("target group name already used")
+	// ErrInvalidName is returned for a target group without a name.
+	ErrInvalidName = errors.New("invalid target group name")
 	// ErrInvalidAddress is returned for a target whose ip is not an IP address
 	// or whose port is outside 1-65535.
 	ErrInvalidAddress = errors.New("invalid target address")
@@ -52,4 +57,21 @@ func (t Target) Validate() error {
 		return ErrInvalidAddress
 	}
 	return nil
+}
+
+// Validate returns ErrInvalidName for a group without a name.
+func (g Group) Validate() error {
+	if g.Name == "" {
+		return ErrInvalidName
+	}
+	return nil
+}
+
+// Repository stores target groups and their targets.
+type Repository interface {
+	// CreateGroup stores a group of the user together with its targets, in one
+	// step. It returns ErrInvalidName or ErrInvalidAddress for a name or target
+	// that Validate rejects, and ErrDuplicateName if the user has a group with
+	// that name.
+	CreateGroup(userID user.ID, name string, targets []Target) (*Group, []Target, error)
 }
