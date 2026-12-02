@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/netip"
 	"time"
+
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 var (
@@ -15,11 +17,17 @@ var (
 	ErrInvalidAddress = errors.New("invalid target address")
 )
 
+// GroupID identifies a Group.
+type GroupID string
+
+// TargetID identifies a Target.
+type TargetID string
+
 // Group is a user's named set of targets.
 type Group struct {
-	ID     string `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	UserID string `gorm:"type:uuid;not null;uniqueIndex:idx_target_groups_user_name"`
-	Name   string `gorm:"not null;uniqueIndex:idx_target_groups_user_name"`
+	ID     GroupID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID user.ID `gorm:"type:uuid;not null;uniqueIndex:idx_target_groups_user_name"`
+	Name   string  `gorm:"not null;uniqueIndex:idx_target_groups_user_name"`
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -29,10 +37,10 @@ func (Group) TableName() string { return "target_groups" }
 
 // Target is one backend address in a Group.
 type Target struct {
-	ID            string `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	TargetGroupID string `gorm:"type:uuid;not null;index"`
-	IP            string `gorm:"type:inet;not null"`
-	Port          int    `gorm:"not null"`
+	ID            TargetID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	TargetGroupID GroupID  `gorm:"type:uuid;not null;index"`
+	IP            string   `gorm:"type:inet;not null"`
+	Port          int      `gorm:"not null"`
 }
 
 func (Target) TableName() string { return "targets" }
