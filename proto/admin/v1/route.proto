@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+
+message Route {
+  string id = 1;
+  string domain_id = 2;
+  string target_group_id = 3;
+}
+
+message CreateRouteRequest {
+  string domain_id = 1;
+  string target_group_id = 2;
+}
+
+message CreateRouteResponse {
+  Route route = 1;
+}
+
+service RouteService {
+  // CreateRoute connects a domain of the signed-in user to a target group of
+  // the same user.
+  rpc CreateRoute(CreateRouteRequest) returns (CreateRouteResponse);
+}
