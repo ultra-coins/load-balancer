@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-balancer-admin
+  namespace: load-balancer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-balancer-admin
+  template:
+    metadata:
+      labels:
+        app: load-balancer-admin
+    spec:
+      enableServiceLinks: false
+      # admin から dex.dev3.appare45.com へは、WAN 公開 IP だと繋がらないので、envoy-gateway の LB VIP に直接解決させる
+      # (理由は base/argocd/argocd.yaml。VIP を変えるときはここも合わせること)
+      hostAliases:
+        - ip: "192.168.30.2"
+          hostnames:
+            - dex.dev3.appare45.com
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: admin
+          # TODO: イメージを公開する workflow がまだ無い。ghcr.io に push してから、タグを実在するものにすること
+          image: ghcr.io/appare45/load-balancer-admin:latest
+          env:
+            # DB_DSN の $(DB_PASSWORD) は、Kubernetes が上の env から展開する(順序に依存するので、DB_PASSWORD を先に置く)。
+            # サーバー証明書は自己署名 CA 発行で検証できないため sslmode=require(pg_hba が hostssl を要求する)
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: load-balancer-postgresql
+                  key: password
+            - name: DB_DSN
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer password=$(DB_PASSWORD) dbname=load_balancer port=5432 sslmode=require
+            - name: PUBLIC_URL
+              value: https://lb.dev3.appare45.com
+            - name: OIDC_ISSUER
+              value: https://dex.dev3.appare45.com
+            - name: OIDC_CLIENT_ID
+              value: load-balancer
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: load-balancer-oidc
+                  key: client-secret
+            # envoy-gateway(Pod CIDR は Cilium cluster-pool の 10.0.0.0/8)からの X-Forwarded-For を信頼する
+            - name: TRUSTED_PROXIES
+              value: 10.0.0.0/8
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 4000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: load-balancer-admin
+  namespace: load-balancer
+spec:
+  selector:
+    app: load-balancer-admin
+  ports:
+    - port: 80
+      targetPort: 4000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: load-balancer-admin
+  namespace: load-balancer
+spec:
+  parentRefs:
+    - name: uc-gateway
+      namespace: envoy-gateway-system
+  hostnames:
+    - lb.dev3.appare45.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: load-balancer-admin
+          port: 80

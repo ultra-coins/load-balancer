@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-balancer-xds
+  namespace: load-balancer
+spec:
+  # スナップショットはプロセス内に持つので、1 台のままにする
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-balancer-xds
+  template:
+    metadata:
+      labels:
+        app: load-balancer-xds
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: xds
+          # TODO: イメージを公開する workflow がまだ無い(admin と同じ)
+          image: ghcr.io/appare45/load-balancer-xds:latest
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: load-balancer-postgresql
+                  key: password
+            - name: DB_DSN
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer password=$(DB_PASSWORD) dbname=load_balancer port=5432 sslmode=require
+            # envoy の bootstrap(envoy.yaml)の node.cluster と合わせること
+            - name: XDS_NODE_CLUSTER
+              value: load-balancer
+            # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。envoy.yaml の HTTPRoute の hostnames と合わせること
+            - name: XDS_HOST_SUFFIX
+              value: lb.dev3.appare45.com
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 18000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: load-balancer-xds
+  namespace: load-balancer
+spec:
+  selector:
+    app: load-balancer-xds
+  ports:
+    - port: 18000
+      targetPort: 18000
