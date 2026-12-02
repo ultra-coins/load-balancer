@@ -15,6 +15,8 @@ spec:
         app: load-balancer-xds
     spec:
       enableServiceLinks: false
+      imagePullSecrets:
+        - name: load-balancer-ghcr
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

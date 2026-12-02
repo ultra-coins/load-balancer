@@ -14,6 +14,8 @@ spec:
         app: load-balancer-admin
     spec:
       enableServiceLinks: false
+      imagePullSecrets:
+        - name: load-balancer-ghcr
       # admin から dex.dev3.appare45.com へは、WAN 公開 IP だと繋がらないので、envoy-gateway の LB VIP に直接解決させる
       # (理由は base/argocd/argocd.yaml。VIP を変えるときはここも合わせること)
       hostAliases:
