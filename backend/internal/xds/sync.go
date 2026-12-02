@@ -16,7 +16,7 @@ import (
 	"github.com/appare45/load-balancer/internal/snapshot"
 )
 
-// Syncer keeps the snapshot of c.NodeID in the cache in step with the sites.
+// Syncer keeps the snapshot of c.NodeCluster in the cache in step with the sites.
 type Syncer struct {
 	conf  conf.XDSConf
 	sites route.SiteReader
@@ -72,7 +72,7 @@ func (s *Syncer) Sync(ctx context.Context) error {
 	if version == s.version {
 		return nil
 	}
-	if err := s.cache.SetSnapshot(ctx, s.conf.NodeID, snap); err != nil {
+	if err := s.cache.SetSnapshot(ctx, s.conf.NodeCluster, snap); err != nil {
 		return fmt.Errorf("set snapshot: %w", err)
 	}
 	s.version = version

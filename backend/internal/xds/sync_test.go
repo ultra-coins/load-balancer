@@ -24,7 +24,7 @@ type fakeSites struct {
 
 func (f *fakeSites) ListSites(context.Context) ([]route.Site, error) { return f.sites, f.err }
 
-var testConf = conf.XDSConf{NodeID: "node", RouteName: "route", ListenerName: "listener", ListenerPort: 10000, HostSuffix: "lb.local"}
+var testConf = conf.XDSConf{NodeCluster: "cluster", RouteName: "route", ListenerName: "listener", ListenerPort: 10000, HostSuffix: "lb.local"}
 
 func site(domainID string, ip string) route.Site {
 	return route.Site{
@@ -38,7 +38,7 @@ func site(domainID string, ip string) route.Site {
 
 func version(t *testing.T, c cache.SnapshotCache) string {
 	t.Helper()
-	snap, err := c.GetSnapshot(testConf.NodeID)
+	snap, err := c.GetSnapshot(testConf.NodeCluster)
 	require.NoError(t, err)
 	return snap.GetVersion(resource.ClusterType)
 }
@@ -46,7 +46,7 @@ func version(t *testing.T, c cache.SnapshotCache) string {
 func TestSync(t *testing.T) {
 	ctx := context.Background()
 	sites := &fakeSites{sites: []route.Site{site("d1", "10.0.0.1")}}
-	c := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
+	c := cache.NewSnapshotCache(false, ClusterHash{}, nil)
 	s := NewSyncer(testConf, sites, c)
 
 	select {
@@ -69,7 +69,7 @@ func TestSync(t *testing.T) {
 }
 
 func TestSyncNotReadyWhileFailing(t *testing.T) {
-	s := NewSyncer(testConf, &fakeSites{err: errors.New("db down")}, cache.NewSnapshotCache(false, cache.IDHash{}, nil))
+	s := NewSyncer(testConf, &fakeSites{err: errors.New("db down")}, cache.NewSnapshotCache(false, ClusterHash{}, nil))
 
 	require.Error(t, s.Sync(context.Background()))
 	select {

@@ -10,8 +10,9 @@ import (
 type XDSConf struct {
 	// Port is where the xDS management server listens.
 	Port uint `env:"XDS_PORT" envDefault:"18000"`
-	// NodeID is the node ID envoy identifies itself with.
-	NodeID string `env:"XDS_NODE_ID" envDefault:"load-balancer-envoy"`
+	// NodeCluster is the node.cluster of the envoys the snapshot is served
+	// to. Envoys of one cluster share a snapshot whatever their node IDs.
+	NodeCluster string `env:"XDS_NODE_CLUSTER" envDefault:"load-balancer"`
 
 	RouteName    string `env:"XDS_ROUTE_NAME" envDefault:"local_route"`
 	ListenerName string `env:"XDS_LISTENER_NAME" envDefault:"listener_0"`

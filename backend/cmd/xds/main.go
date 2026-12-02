@@ -42,10 +42,10 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	snapshotCache := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
+	snapshotCache := cache.NewSnapshotCache(false, xds.ClusterHash{}, nil)
 	syncer := xds.NewSyncer(*c, st.Routes(), snapshotCache)
 	go syncer.Run(ctx)
 
-	slog.Info("xds started", "port", c.Port, "nodeID", c.NodeID)
+	slog.Info("xds started", "port", c.Port, "nodeCluster", c.NodeCluster)
 	return xds.Run(ctx, *c, snapshotCache, syncer.Ready())
 }
