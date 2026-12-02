@@ -22,11 +22,11 @@ import (
 var testConf = conf.XDSConf{RouteName: "route", ListenerName: "listener", ListenerPort: 10000, HostSuffix: "lb.local"}
 
 func group(id string, owner string, targets ...target.Target) routemodel.Destination {
-	return routemodel.Destination{Group: target.Group{ID: target.GroupID(id), UserID: userID(owner)}, Targets: targets}
+	return routemodel.Destination{Group: target.Group{ID: target.GroupID(id), UserID: user.ID(owner)}, Targets: targets}
 }
 
 func site(id, name, owner string, dest routemodel.Destination) routemodel.Site {
-	return routemodel.Site{Domain: domain.Domain{ID: domain.ID(id), Name: name, UserID: userID(owner)}, Destination: dest}
+	return routemodel.Site{Domain: domain.Domain{ID: domain.ID(id), Name: name, UserID: user.ID(owner)}, Destination: dest}
 }
 
 func TestBuildSnapshot(t *testing.T) {
@@ -84,5 +84,3 @@ func snapshotJSON(t *testing.T, snap *cache.Snapshot) string {
 	require.NoError(t, err)
 	return string(b)
 }
-
-func userID(s string) user.ID { return user.ID(s) }

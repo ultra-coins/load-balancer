@@ -83,7 +83,13 @@ func TestListSites(t *testing.T) {
 		}
 	}
 	require.NotNil(t, got)
+	assert.Equal(t, d.ID, got.Domain.ID)
 	assert.Equal(t, g.ID, got.Destination.Group.ID)
+	assert.Equal(t, owner, got.Destination.Group.UserID)
 	require.Len(t, got.Destination.Targets, 2)
-	assert.Equal(t, "10.0.0.1", got.Destination.Targets[0].IP)
+	for i, want := range []target.Target{{IP: "10.0.0.1", Port: 80}, {IP: "10.0.0.2", Port: 80}} {
+		assert.Equal(t, g.ID, got.Destination.Targets[i].TargetGroupID)
+		assert.Equal(t, want.IP, got.Destination.Targets[i].IP)
+		assert.Equal(t, want.Port, got.Destination.Targets[i].Port)
+	}
 }
