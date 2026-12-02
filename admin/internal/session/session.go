@@ -14,10 +14,8 @@ var ErrNotFound = errors.New("session not found")
 type Session struct {
 	ID string `gorm:"primaryKey"`
 
-	// Identity from the last completed sign-in.
-	Subject string
-	Name    string
-	Email   string
+	// UserID is the user who completed a sign-in in this session; empty before.
+	UserID string `gorm:"type:uuid;default:null"`
 
 	// Client is the client this session was last used from.
 	Client Client `gorm:"embedded;embeddedPrefix:client_"`
@@ -33,7 +31,7 @@ type Client struct {
 }
 
 // SignedIn reports whether this browser has completed a sign-in.
-func (s *Session) SignedIn() bool { return s.Subject != "" }
+func (s *Session) SignedIn() bool { return s.UserID != "" }
 
 // PendingAuth is an authorization that has been started and not yet completed.
 type PendingAuth struct {
@@ -42,11 +40,4 @@ type PendingAuth struct {
 	Nonce        string
 	CodeVerifier string
 	CreatedAt    time.Time
-}
-
-// Claims are the identity claims taken from a verified ID token.
-type Claims struct {
-	Subject string
-	Name    string
-	Email   string
 }

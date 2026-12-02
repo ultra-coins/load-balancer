@@ -58,7 +58,8 @@ func (m *Manager) Create(c Client) (*Session, string, error) {
 }
 
 // StartAuth records a new authorization on the session and returns the state,
-// nonce and PKCE verifier to send with it.
+// nonce and PKCE verifier to send with it. It returns ErrNotFound if s has
+// been deleted.
 func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 	p := &PendingAuth{
 		State:     randomString(),
@@ -80,16 +81,14 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 	return m.repo.TakePending(s.ID, state, time.Now().Add(-m.conf.PendingTTL))
 }
 
-// SignIn records a completed sign-in under a new session ID and returns the
-// cookie value for it.
-func (m *Manager) SignIn(old *Session, claims Claims, c Client) (cookieValue string, err error) {
+// SignIn records the sign-in of the user under a new session ID and returns
+// the cookie value for it.
+func (m *Manager) SignIn(old *Session, userID string, c Client) (cookieValue string, err error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{
 		ID:        hash(value),
-		Subject:   claims.Subject,
-		Name:      claims.Name,
-		Email:     claims.Email,
+		UserID:    userID,
 		Client:    c,
 		ExpiresAt: now.Add(m.conf.TTL),
 		CreatedAt: now,

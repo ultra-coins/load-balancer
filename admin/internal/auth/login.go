@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -16,7 +17,15 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
 	}
-	return h.startAuth(w, r, sess)
+	err = h.startAuth(w, r, sess)
+	if errors.Is(err, session.ErrNotFound) {
+		// The session was deleted after it was found.
+		if sess, err = h.create(w, r); err != nil {
+			return fmt.Errorf("creating session: %w", err)
+		}
+		err = h.startAuth(w, r, sess)
+	}
+	return err
 }
 
 // startAuth redirects the browser to the provider with a new state, nonce and

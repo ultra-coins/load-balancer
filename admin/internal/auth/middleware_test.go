@@ -43,13 +43,13 @@ func request(method, path, cookie string) *http.Request {
 }
 
 func signedIn(id string) *session.Session {
-	return &session.Session{ID: id, Subject: "user-1"}
+	return &session.Session{ID: id, UserID: "user-1"}
 }
 
-// serve runs RequireSignIn around a handler that answers with the Principal's subject.
+// serve runs RequireSignIn around a handler that answers with the Principal's user id.
 func serve(h *Handler, r *http.Request) *httptest.ResponseRecorder {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(FromContext(r.Context()).Subject))
+		w.Write([]byte(FromContext(r.Context()).UserID))
 	})
 	rec := httptest.NewRecorder()
 	h.RequireSignIn(next).ServeHTTP(rec, r)
@@ -196,6 +196,24 @@ func TestLogin(t *testing.T) {
 		cookies := rec.Result().Cookies()
 		require.Len(t, cookies, 1)
 		assert.Equal(t, "cookie", cookies[0].Value)
+	})
+
+	t.Run("a session deleted before the authorization starts is replaced", func(t *testing.T) {
+		m := &mockSessions{}
+		gone := &session.Session{ID: "gone"}
+		s := &session.Session{ID: "id"}
+		m.On("Find", "cookie").Return(gone, nil)
+		m.On("Touch", gone, browser).Return(nil, nil)
+		m.On("StartAuth", gone).Return(nil, session.ErrNotFound)
+		m.On("Create", browser).Return(s, "new-cookie", nil)
+		m.On("StartAuth", s).Return(pending, nil)
+
+		rec := login(newHandler(m), request(http.MethodGet, "/login", "cookie"))
+
+		assertAuthRedirect(t, rec, pending)
+		cookies := rec.Result().Cookies()
+		require.NotEmpty(t, cookies)
+		assert.Equal(t, "new-cookie", cookies[len(cookies)-1].Value)
 	})
 }
 

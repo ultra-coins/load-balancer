@@ -55,14 +55,15 @@ func (r *SessionStore) DeleteSession(id string) error {
 }
 
 func deleteSession(tx *gorm.DB, id string) error {
-	if err := tx.Where("session_id = ?", id).Delete(&session.PendingAuth{}).Error; err != nil {
-		return err
-	}
 	return tx.Delete(&session.Session{}, "id = ?", id).Error
 }
 
 func (r *SessionStore) CreatePending(p *session.PendingAuth) error {
-	return r.db.Create(p).Error
+	err := r.db.Create(p).Error
+	if errors.Is(err, gorm.ErrForeignKeyViolated) {
+		return session.ErrNotFound
+	}
+	return err
 }
 
 func (r *SessionStore) TakePending(sessionID, state string, notBefore time.Time) (*session.PendingAuth, bool, error) {

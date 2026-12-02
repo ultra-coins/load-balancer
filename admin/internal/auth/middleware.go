@@ -7,13 +7,12 @@ import (
 
 	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/appare45/load-balancer/internal/session"
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 // Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
-	Subject string
-	Name    string
-	Email   string
+	UserID string
 }
 
 type sessionKey struct{}
@@ -43,7 +42,13 @@ func FromContext(ctx context.Context) *Principal {
 	if s == nil {
 		return nil
 	}
-	return &Principal{Subject: s.Subject, Name: s.Name, Email: s.Email}
+	return &Principal{UserID: s.UserID}
+}
+
+// User returns the signed-in user of a request behind RequireSignIn, or
+// user.ErrNotFound if it has been deleted.
+func (h *Handler) User(ctx context.Context) (*user.User, error) {
+	return h.users.FindUser(FromContext(ctx).UserID)
 }
 
 func sessionFrom(ctx context.Context) *session.Session {

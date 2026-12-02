@@ -7,15 +7,21 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
+	"github.com/stretchr/testify/assert"
 
+	"github.com/appare45/load-balancer/internal/db"
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// openTestStore returns a store on the postgres named by TEST_DB_DSN. Without
-// it the test is skipped, and fails in CI.
+// openTestStore returns a session store on the postgres named by TEST_DB_DSN.
 func openTestStore(t *testing.T) *SessionStore {
+	t.Helper()
+	return openTestDB(t).Sessions()
+}
+
+// openTestDB returns a Store on the postgres named by TEST_DB_DSN. Without it
+// the test is skipped, and fails in CI.
+func openTestDB(t *testing.T) *Store {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
 	if dsn == "" {
@@ -24,15 +30,15 @@ func openTestStore(t *testing.T) *SessionStore {
 		}
 		t.Skip("TEST_DB_DSN is not set; skipping the test that uses postgres")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	conn, err := db.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := New(db)
+	st, err := New(conn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st.Sessions()
+	return st
 }
 
 // id returns a unique name for test data.
@@ -44,6 +50,16 @@ func newSession(t *testing.T, repo *SessionStore, name string) *session.Session 
 	t.Helper()
 	s := &session.Session{ID: id(t, name), ExpiresAt: time.Now().Add(time.Hour), CreatedAt: time.Now()}
 	t.Cleanup(func() { repo.DeleteSession(s.ID) })
+	return s
+}
+
+// newStoredSession is newSession, stored.
+func newStoredSession(t *testing.T, repo *SessionStore) *session.Session {
+	t.Helper()
+	s := newSession(t, repo, "s")
+	if err := repo.CreateSession(s); err != nil {
+		t.Fatal(err)
+	}
 	return s
 }
 
@@ -82,7 +98,8 @@ func TestTouchSessionKeepsTheClient(t *testing.T) {
 // Of several callers racing for one state, exactly one gets it.
 func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 	repo := openTestStore(t)
-	p := newPending(t, repo, "session", time.Now())
+	s := newStoredSession(t, repo)
+	p := newPending(t, repo, s.ID, time.Now())
 
 	const callers = 8
 	var (
@@ -94,7 +111,7 @@ func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 	for range callers {
 		wg.Go(func() {
 			<-start
-			_, ok, err := repo.TakePending("session", p.State, time.Now().Add(-time.Minute))
+			_, ok, err := repo.TakePending(s.ID, p.State, time.Now().Add(-time.Minute))
 			if err != nil {
 				t.Error(err)
 				return
@@ -116,16 +133,17 @@ func TestTakePendingGoesToExactlyOneCaller(t *testing.T) {
 
 func TestTakePendingSkipsWhatItShouldNotTake(t *testing.T) {
 	repo := openTestStore(t)
-	p := newPending(t, repo, "session", time.Now().Add(-20*time.Minute))
+	s := newStoredSession(t, repo)
+	p := newPending(t, repo, s.ID, time.Now().Add(-20*time.Minute))
 
-	if _, ok, err := repo.TakePending("session", p.State, time.Now().Add(-10*time.Minute)); err != nil || ok {
+	if _, ok, err := repo.TakePending(s.ID, p.State, time.Now().Add(-10*time.Minute)); err != nil || ok {
 		t.Fatalf("took an authorization older than notBefore: ok=%v err=%v", ok, err)
 	}
 	if _, ok, err := repo.TakePending("another-session", p.State, time.Now().Add(-time.Hour)); err != nil || ok {
 		t.Fatalf("took another session's authorization: ok=%v err=%v", ok, err)
 	}
 	// Neither miss consumed it.
-	if got, ok, err := repo.TakePending("session", p.State, time.Now().Add(-time.Hour)); err != nil || !ok || got.State != p.State {
+	if got, ok, err := repo.TakePending(s.ID, p.State, time.Now().Add(-time.Hour)); err != nil || !ok || got.State != p.State {
 		t.Fatalf("the authorization was gone after two misses: ok=%v err=%v", ok, err)
 	}
 }
@@ -171,4 +189,19 @@ func TestReplaceSessionKeepsOldWhenNewCannotBeStored(t *testing.T) {
 	if _, err := repo.FindSession(old.ID, time.Now()); err != nil {
 		t.Fatalf("the old session was lost with the failed replace: %v", err)
 	}
+}
+
+func TestCreateSessionOfMissingUser(t *testing.T) {
+	repo := openTestStore(t)
+	s := newSession(t, repo, "s")
+	s.UserID = "00000000-0000-0000-0000-000000000000"
+
+	assert.Error(t, repo.CreateSession(s))
+}
+
+func TestCreatePendingOfMissingSession(t *testing.T) {
+	repo := openTestStore(t)
+	p := &session.PendingAuth{State: id(t, "state"), SessionID: "missing", CreatedAt: time.Now()}
+
+	assert.ErrorIs(t, repo.CreatePending(p), session.ErrNotFound)
 }

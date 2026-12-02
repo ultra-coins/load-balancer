@@ -34,8 +34,8 @@ func (m *mockSessions) Create(c session.Client) (*session.Session, string, error
 	return s, args.String(1), args.Error(2)
 }
 
-func (m *mockSessions) SignIn(old *session.Session, claims session.Claims, c session.Client) (string, error) {
-	args := m.Called(old, claims, c)
+func (m *mockSessions) SignIn(old *session.Session, userID string, c session.Client) (string, error) {
+	args := m.Called(old, userID, c)
 	return args.String(0), args.Error(1)
 }
 
