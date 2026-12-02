@@ -36,7 +36,7 @@ spec:
             - name: DB_DSN
               value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
             - name: PUBLIC_URL
-              value: https://lb.dev3.appare45.com
+              value: https://lb-stg-admin.dev3.appare45.com
             - name: OIDC_ISSUER
               value: https://dex.dev3.appare45.com
             - name: OIDC_CLIENT_ID
@@ -86,7 +86,7 @@ spec:
     - name: uc-gateway
       namespace: envoy-gateway-system
   hostnames:
-    - lb.dev3.appare45.com
+    - lb-stg-admin.dev3.appare45.com
   rules:
     - matches:
         - path:

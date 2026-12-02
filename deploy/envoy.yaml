@@ -1,5 +1,5 @@
 # load-balancer のデータプレーン(xds から LDS/CDS を受ける)。envoy-gateway(uc-gateway)の背後に置き、
-# *.lb.dev3.appare45.com の通信を中継させる。
+# *.lb-stg.ultra-coins.net の通信を中継させる。
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -101,8 +101,8 @@ spec:
     - port: 80
       targetPort: 10000
 ---
-# *.lb.dev3.appare45.com は、Gateway の wildcard-dev3 リスナー(*.dev3.appare45.com)の証明書に含まれない(ワイルドカードは 1 階層)ので、
-# いまは http(80)リスナーだけに付ける。HTTPS にするには、uc-gateway に *.lb.dev3.appare45.com のリスナーと証明書を足すこと
+# *.lb-stg.ultra-coins.net は、uc-gateway に HTTPS のリスナーも証明書も無い(dev3.appare45.com のワイルドカードの対象外)ので、
+# いまは http(80)リスナーだけに付ける。HTTPS にするには、uc-gateway に *.lb-stg.ultra-coins.net のリスナーと証明書を足すこと
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -114,7 +114,7 @@ spec:
       namespace: envoy-gateway-system
       sectionName: http
   hostnames:
-    - "*.lb.dev3.appare45.com"
+    - "*.lb-stg.ultra-coins.net"
   rules:
     - matches:
         - path:

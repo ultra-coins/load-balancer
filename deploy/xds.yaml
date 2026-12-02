@@ -34,7 +34,7 @@ spec:
               value: load-balancer
             # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。envoy.yaml の HTTPRoute の hostnames と合わせること
             - name: XDS_HOST_SUFFIX
-              value: lb.dev3.appare45.com
+              value: lb-stg.ultra-coins.net
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
