@@ -1,14 +1,14 @@
 {
  "type.googleapis.com/envoy.config.cluster.v3.Cluster": {
-  "g3": {
+  "g2": {
    "connectTimeout": "5s",
    "loadAssignment": {
-    "clusterName": "g3",
+    "clusterName": "g2",
     "endpoints": [
      {}
     ]
    },
-   "name": "g3",
+   "name": "g2",
    "type": "STATIC"
   }
  },
@@ -78,14 +78,7 @@
         "prefix": "/"
        },
        "route": {
-        "weightedClusters": {
-         "clusters": [
-          {
-           "name": "g3",
-           "weight": 1
-          }
-         ]
-        }
+        "cluster": "g2"
        }
       }
      ]

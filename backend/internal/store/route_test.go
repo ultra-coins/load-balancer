@@ -19,12 +19,17 @@ func TestCreateRoute(t *testing.T) {
 	g, _, err := st.Targets().CreateGroup(owner, id(t, "group"), nil)
 	require.NoError(t, err)
 
+	g2, _, err := st.Targets().CreateGroup(owner, id(t, "group"), nil)
+	require.NoError(t, err)
+
 	rt, err := repo.Create(owner, d.ID, g.ID)
 	require.NoError(t, err)
 	assert.NotEmpty(t, rt.ID)
 
 	_, err = repo.Create(owner, d.ID, g.ID)
 	assert.ErrorIs(t, err, route.ErrDuplicate)
+	_, err = repo.Create(owner, d.ID, g2.ID)
+	assert.ErrorIs(t, err, route.ErrDuplicate, "a domain has one route, whichever the target group")
 }
 
 func TestCreateRouteOfAnotherUsersResources(t *testing.T) {
@@ -48,7 +53,9 @@ func TestCreateRouteOfAnotherUsersResources(t *testing.T) {
 	_, err = repo.Create(owner, otherD.ID, g.ID)
 	assert.ErrorIs(t, err, route.ErrNotFound)
 
-	_, err = repo.Create(owner, d.ID, otherG.ID)
+	unrouted, err := st.Domains().Create(owner, "unused")
+	require.NoError(t, err)
+	_, err = repo.Create(owner, unrouted.ID, otherG.ID)
 	assert.ErrorIs(t, err, route.ErrNotFound)
 }
 
@@ -60,13 +67,9 @@ func TestListSites(t *testing.T) {
 	require.NoError(t, err)
 	unrouted, err := st.Domains().Create(owner, "unused")
 	require.NoError(t, err)
-	g1, _, err := st.Targets().CreateGroup(owner, id(t, "g1"), []target.Target{{IP: "10.0.0.1", Port: 80}})
+	g, _, err := st.Targets().CreateGroup(owner, id(t, "g"), []target.Target{{IP: "10.0.0.1", Port: 80}, {IP: "10.0.0.2", Port: 80}})
 	require.NoError(t, err)
-	g2, _, err := st.Targets().CreateGroup(owner, id(t, "g2"), nil)
-	require.NoError(t, err)
-	_, err = repo.Create(owner, d.ID, g1.ID)
-	require.NoError(t, err)
-	_, err = repo.Create(owner, d.ID, g2.ID)
+	_, err = repo.Create(owner, d.ID, g.ID)
 	require.NoError(t, err)
 
 	sites, err := repo.ListSites()
@@ -80,9 +83,7 @@ func TestListSites(t *testing.T) {
 		}
 	}
 	require.NotNil(t, got)
-	require.Len(t, got.Destinations, 2)
-	assert.Equal(t, g1.ID, got.Destinations[0].Group.ID)
-	require.Len(t, got.Destinations[0].Targets, 1)
-	assert.Equal(t, 80, got.Destinations[0].Targets[0].Port)
-	assert.Empty(t, got.Destinations[1].Targets)
+	assert.Equal(t, g.ID, got.Destination.Group.ID)
+	require.Len(t, got.Destination.Targets, 2)
+	assert.Equal(t, "10.0.0.1", got.Destination.Targets[0].IP)
 }

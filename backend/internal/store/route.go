@@ -71,16 +71,9 @@ func (r *RouteStore) ListSites() ([]route.Site, error) {
 		destinationByGroup[g.ID] = route.Destination{Group: g, Targets: targetsByGroup[g.ID]}
 	}
 
-	var sites []route.Site
-	siteIndex := make(map[domain.ID]int, len(domains))
+	sites := make([]route.Site, 0, len(routes))
 	for _, rt := range routes {
-		i, ok := siteIndex[rt.DomainID]
-		if !ok {
-			i = len(sites)
-			siteIndex[rt.DomainID] = i
-			sites = append(sites, route.Site{Domain: domainByID[rt.DomainID]})
-		}
-		sites[i].Destinations = append(sites[i].Destinations, destinationByGroup[rt.TargetGroupID])
+		sites = append(sites, route.Site{Domain: domainByID[rt.DomainID], Destination: destinationByGroup[rt.TargetGroupID]})
 	}
 	return sites, nil
 }

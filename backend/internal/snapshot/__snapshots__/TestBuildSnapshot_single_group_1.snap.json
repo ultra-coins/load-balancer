@@ -101,14 +101,7 @@
         "prefix": "/"
        },
        "route": {
-        "weightedClusters": {
-         "clusters": [
-          {
-           "name": "g1",
-           "weight": 1
-          }
-         ]
-        }
+        "cluster": "g1"
        }
       }
      ]

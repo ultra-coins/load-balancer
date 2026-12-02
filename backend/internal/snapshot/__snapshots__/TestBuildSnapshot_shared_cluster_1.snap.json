@@ -33,30 +33,6 @@
    },
    "name": "g1",
    "type": "STATIC"
-  },
-  "g2": {
-   "connectTimeout": "5s",
-   "loadAssignment": {
-    "clusterName": "g2",
-    "endpoints": [
-     {
-      "lbEndpoints": [
-       {
-        "endpoint": {
-         "address": {
-          "socketAddress": {
-           "address": "10.0.1.1",
-           "portValue": 8080
-          }
-         }
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "name": "g2",
-   "type": "STATIC"
   }
  },
  "type.googleapis.com/envoy.config.listener.v3.Listener": {
@@ -125,14 +101,7 @@
         "prefix": "/"
        },
        "route": {
-        "weightedClusters": {
-         "clusters": [
-          {
-           "name": "g1",
-           "weight": 1
-          }
-         ]
-        }
+        "cluster": "g1"
        }
       }
      ]
@@ -148,18 +117,7 @@
         "prefix": "/"
        },
        "route": {
-        "weightedClusters": {
-         "clusters": [
-          {
-           "name": "g1",
-           "weight": 1
-          },
-          {
-           "name": "g2",
-           "weight": 1
-          }
-         ]
-        }
+        "cluster": "g1"
        }
       }
      ]
