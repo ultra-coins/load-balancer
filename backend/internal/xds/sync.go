@@ -74,7 +74,9 @@ func (s *Syncer) Sync(ctx context.Context) error {
 		return nil
 	}
 	for i := range snap.Resources {
-		snap.Resources[i].Version = version
+		if snap.Resources[i].Items != nil {
+			snap.Resources[i].Version = version
+		}
 	}
 	if err := s.cache.SetSnapshot(ctx, s.conf.NodeID, snap); err != nil {
 		return fmt.Errorf("set snapshot: %w", err)

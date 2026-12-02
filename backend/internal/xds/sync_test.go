@@ -74,3 +74,12 @@ func TestSyncVersionSurvivesRestart(t *testing.T) {
 	}
 	assert.Equal(t, versions[0], versions[1])
 }
+
+func TestSyncLeavesUnservedTypesUnversioned(t *testing.T) {
+	c := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
+	require.NoError(t, NewSyncer(testConf, &fakeSites{sites: []route.Site{site("d1", "10.0.0.1")}}, c).Sync(context.Background()))
+
+	snap, err := c.GetSnapshot(testConf.NodeID)
+	require.NoError(t, err)
+	assert.Empty(t, snap.GetVersion(resource.EndpointType))
+}
