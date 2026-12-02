@@ -39,6 +39,11 @@ func TestCreateRouteOfAnotherUsersResources(t *testing.T) {
 	otherG, _, err := st.Targets().CreateGroup(other, id(t, "group"), nil)
 	require.NoError(t, err)
 
+	_, err = repo.Create(owner, d.ID, g.ID)
+	require.NoError(t, err)
+	_, err = repo.Create(other, d.ID, g.ID)
+	assert.ErrorIs(t, err, route.ErrNotFound, "the route of the owner is not reported as a duplicate")
+
 	_, err = repo.Create(owner, otherD.ID, g.ID)
 	assert.ErrorIs(t, err, route.ErrNotFound)
 
