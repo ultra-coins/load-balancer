@@ -1,6 +1,7 @@
 # load-balancer のデータプレーン。envoy と、LDS/CDS を配る xds を、同じ Pod に入れる(xds はサイドカー)。
 # envoy-gateway(uc-gateway)の背後に置き、*.lb-stg.ultra-coins.net の通信を中継させる。
-# xds は、スナップショットをプロセス内に持ち、DB を poll する。envoy の台数を増やすと、xds も同じ台数になる(今は 1 台)
+# xds は、スナップショットをプロセス内に持ち、DB を poll する。envoy の台数だけ xds も動く(3 台)。
+# スナップショットの version は内容のハッシュなので、どの Pod の xds も同じ DB なら同じ版を配る
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -55,7 +56,7 @@ metadata:
   name: load-balancer-envoy
   namespace: load-balancer
 spec:
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: load-balancer-envoy
@@ -65,6 +66,16 @@ spec:
         app: load-balancer-envoy
     spec:
       enableServiceLinks: false
+      # 3 台を別々の rack に置き、1 rack の障害で全台が落ちないようにする。
+      # 標準の topology.kubernetes.io/zone ラベルを使う(値は zone-<rack 名> で、infra の nix/inventory/green.json が正。
+      # k8s/valkey と同じ)。rack が 3 つ未満だと、残りが Pending になる(DoNotSchedule)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: load-balancer-envoy
       imagePullSecrets:
         - name: load-balancer-ghcr
       securityContext:
@@ -119,6 +130,18 @@ spec:
         - name: postgres-client
           secret:
             secretName: load-balancer-postgres-client
+---
+# node drain で、複数の Pod が同時に evict されないようにする
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: load-balancer-envoy
 ---
 apiVersion: v1
 kind: Service
