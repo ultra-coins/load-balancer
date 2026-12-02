@@ -10,11 +10,16 @@ import (
 	"github.com/appare45/load-balancer/internal/user"
 )
 
-// ErrInvalidName is returned for a name that is not 1-32 lowercase letters,
-// digits and hyphens, or that starts or ends with a hyphen.
+// MaxNameLength is the longest name. With a hyphen and a UUID after it, the
+// name still fits in a 63-character DNS label.
+const MaxNameLength = 20
+
+// ErrInvalidName is returned for a name that is not 1-MaxNameLength lowercase
+// letters, digits and single hyphens between them. Two hyphens in a row are
+// refused because "xn--" starts an encoded label.
 var ErrInvalidName = errors.New("invalid domain name")
 
-var validName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
+var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // ID identifies a Domain.
 type ID string
@@ -31,7 +36,7 @@ type Domain struct {
 
 // ValidateName returns ErrInvalidName unless name can be part of a host name.
 func ValidateName(name string) error {
-	if !validName.MatchString(name) {
+	if len(name) > MaxNameLength || !validName.MatchString(name) {
 		return ErrInvalidName
 	}
 	return nil

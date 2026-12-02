@@ -8,8 +8,8 @@ import (
 )
 
 func TestValidateName(t *testing.T) {
-	valid := []string{"a", "web-1", "0", strings.Repeat("a", 32)}
-	invalid := []string{"", "-a", "a-", "Web", "a.b", "a_b", "あ", " a", strings.Repeat("a", 33)}
+	valid := []string{"a", "web-1", "0", "a-b-c", strings.Repeat("a", MaxNameLength)}
+	invalid := []string{"", "-a", "a-", "Web", "a.b", "a_b", "あ", " a", "a--b", "xn--abc", strings.Repeat("a", MaxNameLength+1)}
 	for _, n := range valid {
 		assert.NoError(t, ValidateName(n), n)
 	}
