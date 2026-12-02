@@ -10,6 +10,9 @@ storage:
 web:
   http: 0.0.0.0:5556
 
+oauth2:
+  skipApprovalScreen: true
+
 staticClients:
   - id: example-app
     name: Example App

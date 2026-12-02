@@ -13,6 +13,7 @@ import (
 
 	"ariga.io/atlas-provider-gorm/gormschema"
 
+	"github.com/appare45/load-balancer/internal/domain"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/target"
 	"github.com/appare45/load-balancer/internal/user"
@@ -42,6 +43,14 @@ type Group struct {
 
 func (Group) TableName() string { return "target_groups" }
 
+// Domain is domain.Domain with its foreign key to users.
+type Domain struct {
+	domain.Domain
+	User *user.User `gorm:"foreignKey:UserID;references:ID;constraint:OnDelete:CASCADE"`
+}
+
+func (Domain) TableName() string { return "domains" }
+
 // Target is target.Target with its foreign key to target groups.
 type Target struct {
 	target.Target
@@ -51,7 +60,7 @@ type Target struct {
 func (Target) TableName() string { return "targets" }
 
 func main() {
-	stmts, err := gormschema.New("postgres").Load(&user.User{}, &Session{}, &PendingAuth{}, &Group{}, &Target{})
+	stmts, err := gormschema.New("postgres").Load(&user.User{}, &Session{}, &PendingAuth{}, &Domain{}, &Group{}, &Target{})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to load gorm schema: %v\n", err)
 		os.Exit(1)
