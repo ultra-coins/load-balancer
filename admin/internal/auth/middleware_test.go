@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -46,6 +47,8 @@ func signedIn(id string) *session.Session {
 	return &session.Session{ID: id, UserID: "user-1"}
 }
 
+const getMe = "/admin.v1.UserService/GetMe"
+
 // serve runs RequireSignIn around a handler that answers with the Principal's
 // user id, for a Connect unary request.
 func serve(h *Handler, r *http.Request) *httptest.ResponseRecorder {
@@ -62,7 +65,7 @@ func TestRequireSignIn(t *testing.T) {
 	t.Run("without a cookie it answers 401 and calls nothing", func(t *testing.T) {
 		m := &mockSessions{}
 
-		rec := serve(newHandler(m), request(http.MethodPost, "/me", ""))
+		rec := serve(newHandler(m), request(http.MethodPost, getMe, ""))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 		assert.Contains(t, rec.Body.String(), `"code":"unauthenticated"`)
@@ -73,7 +76,7 @@ func TestRequireSignIn(t *testing.T) {
 		m := &mockSessions{}
 		m.On("Find", "cookie").Return(nil, session.ErrNotFound)
 
-		rec := serve(newHandler(m), request(http.MethodPost, "/me", "cookie"))
+		rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 	})
@@ -82,9 +85,35 @@ func TestRequireSignIn(t *testing.T) {
 		m := &mockSessions{}
 		m.On("Find", "cookie").Return(&session.Session{ID: "id"}, nil)
 
-		rec := serve(newHandler(m), request(http.MethodPost, "/me", "cookie"))
+		rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	})
+
+	t.Run("a session that cannot be loaded or extended gets internal without the cause", func(t *testing.T) {
+		cause := errors.New("db is down")
+		for name, setup := range map[string]func(m *mockSessions){
+			"load": func(m *mockSessions) {
+				m.On("Find", "cookie").Return(nil, cause)
+			},
+			"extend": func(m *mockSessions) {
+				s := signedIn("id")
+				m.On("Find", "cookie").Return(s, nil)
+				m.On("Touch", s, browser).Return(nil, cause)
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				m := &mockSessions{}
+				setup(m)
+
+				rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
+
+				assert.Equal(t, http.StatusInternalServerError, rec.Code)
+				assert.Contains(t, rec.Body.String(), `"code":"internal"`)
+				assert.NotContains(t, rec.Body.String(), cause.Error())
+				assert.Empty(t, rec.Result().Cookies())
+			})
+		}
 	})
 
 	t.Run("a signed-in session passes its Principal on, is extended, and its cookie refreshed", func(t *testing.T) {
@@ -93,7 +122,7 @@ func TestRequireSignIn(t *testing.T) {
 		m.On("Find", "cookie").Return(s, nil)
 		m.On("Touch", s, browser).Return(nil, nil).Once()
 
-		rec := serve(newHandler(m), request(http.MethodPost, "/me", "cookie"))
+		rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
 
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Equal(t, "user-1", rec.Body.String())

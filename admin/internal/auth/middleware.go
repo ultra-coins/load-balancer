@@ -2,10 +2,13 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 
 	"connectrpc.com/authn"
+	"connectrpc.com/connect"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
@@ -26,15 +29,22 @@ func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 func (h *Handler) authenticate(_ context.Context, r *http.Request) (any, error) {
 	sess, err := h.find(r)
 	if err != nil {
-		return nil, fmt.Errorf("loading session: %w", err)
+		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}
 	if sess == nil || !sess.SignedIn() {
 		return nil, authn.Errorf("not signed in")
 	}
 	if err := h.touch(r, sess); err != nil {
-		return nil, fmt.Errorf("extending session: %w", err)
+		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
 	return &Principal{UserID: sess.UserID}, nil
+}
+
+// internalError logs err and returns an internal error that does not tell the
+// client its cause.
+func internalError(r *http.Request, err error) error {
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
 
 // refreshCookieOnSuccess sends the session cookie again for a full TTL.

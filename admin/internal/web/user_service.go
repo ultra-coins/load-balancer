@@ -23,7 +23,7 @@ func (s userService) GetMe(ctx context.Context, _ *connect.Request[adminv1.GetMe
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not signed in"))
 	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("finding user: %w", err))
+		return nil, fmt.Errorf("finding user: %w", err)
 	}
 	return connect.NewResponse(&adminv1.GetMeResponse{Id: u.ID, Email: u.Email}), nil
 }

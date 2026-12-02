@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 
+	"connectrpc.com/connect"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
 	"github.com/appare45/load-balancer/internal/auth"
 	"github.com/appare45/load-balancer/internal/client"
@@ -27,7 +28,8 @@ func Run(c conf.Conf, a *auth.Handler) error {
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
-		path, h := adminv1connect.NewUserServiceHandler(userService{auth: a})
+		opts := connect.WithInterceptors(hideInternalErrors())
+		path, h := adminv1connect.NewUserServiceHandler(userService{auth: a}, opts)
 		r.Mount(path, h)
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
