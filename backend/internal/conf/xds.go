@@ -10,10 +10,10 @@ import (
 type XDSConf struct {
 	// Port is where the xDS management server listens.
 	Port uint `env:"XDS_PORT" envDefault:"18000"`
-	// NodeID is the node ID envoy identifies itself with.
-	NodeID string `env:"XDS_NODE_ID" envDefault:"load-balancer-envoy"`
+	// NodeCluster is the node.cluster of the envoys the snapshot is served
+	// to. Envoys of one cluster share a snapshot whatever their node IDs.
+	NodeCluster string `env:"XDS_NODE_CLUSTER" envDefault:"load-balancer"`
 
-	ClusterName  string `env:"XDS_CLUSTER_NAME" envDefault:"proxy_cluster"`
 	RouteName    string `env:"XDS_ROUTE_NAME" envDefault:"local_route"`
 	ListenerName string `env:"XDS_LISTENER_NAME" envDefault:"listener_0"`
 	// HostSuffix is the DNS zone the domains are served under: a domain is
@@ -21,6 +21,10 @@ type XDSConf struct {
 	HostSuffix string `env:"XDS_HOST_SUFFIX" envDefault:"lb.local"`
 	// ListenerPort is where envoy accepts the proxied traffic.
 	ListenerPort uint32 `env:"XDS_LISTENER_PORT" envDefault:"10000"`
+
+	// PollInterval is how often the sites are read from the database.
+	PollInterval time.Duration `env:"XDS_POLL_INTERVAL" envDefault:"5s"`
+	DB           DBConf
 
 	// GRPC bounds the streams and connections of the management server. The
 	// gRPC default of a few streams per connection starves a proxy that

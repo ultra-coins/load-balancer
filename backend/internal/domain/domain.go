@@ -4,6 +4,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -35,6 +36,11 @@ type Domain struct {
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// Host returns the host name the domain is served on under hostSuffix.
+func (d Domain) Host(hostSuffix string) string {
+	return fmt.Sprintf("%s-%s.%s", d.Name, d.ID, hostSuffix)
 }
 
 // ValidateName returns ErrInvalidName unless name can be part of a host name.

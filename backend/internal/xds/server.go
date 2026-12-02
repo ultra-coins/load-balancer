@@ -6,6 +6,8 @@ import (
 	"net"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
 	clusterservice "github.com/envoyproxy/go-control-plane/envoy/service/cluster/v3"
@@ -17,22 +19,14 @@ import (
 	secretservice "github.com/envoyproxy/go-control-plane/envoy/service/secret/v3"
 	"github.com/envoyproxy/go-control-plane/pkg/cache/v3"
 	"github.com/envoyproxy/go-control-plane/pkg/server/v3"
-	"github.com/envoyproxy/go-control-plane/pkg/test/v3"
 
 	"github.com/appare45/load-balancer/internal/conf"
 )
 
-// Run serves the snapshot to the envoy with c.NodeID on c.Port until ctx is
-// canceled or serving fails.
-func Run(ctx context.Context, c conf.XDSConf, snapshot *cache.Snapshot) error {
-	if err := snapshot.Consistent(); err != nil {
-		return fmt.Errorf("snapshot inconsistency: %w", err)
-	}
-	snapshotCache := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
-	if err := snapshotCache.SetSnapshot(ctx, c.NodeID, snapshot); err != nil {
-		return fmt.Errorf("set snapshot: %w", err)
-	}
-
+// Run serves the snapshots in snapshotCache on c.Port until ctx is canceled
+// or serving fails. The gRPC health service reports SERVING once ready is
+// closed.
+func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache, ready <-chan struct{}) error {
 	grpcServer := grpc.NewServer(
 		grpc.MaxConcurrentStreams(c.GRPC.MaxConcurrentStreams),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
@@ -44,7 +38,18 @@ func Run(ctx context.Context, c conf.XDSConf, snapshot *cache.Snapshot) error {
 			PermitWithoutStream: true,
 		}),
 	)
-	register(grpcServer, server.NewServer(ctx, snapshotCache, &test.Callbacks{}))
+	register(grpcServer, server.NewServer(ctx, snapshotCache, newCallbacks()))
+
+	healthServer := health.NewServer()
+	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+	healthpb.RegisterHealthServer(grpcServer, healthServer)
+	go func() {
+		select {
+		case <-ready:
+			healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+		case <-ctx.Done():
+		}
+	}()
 
 	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", fmt.Sprintf(":%d", c.Port))
 	if err != nil {

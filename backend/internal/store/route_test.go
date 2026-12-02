@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,7 +73,7 @@ func TestListSites(t *testing.T) {
 	_, err = repo.Create(owner, d.ID, g.ID)
 	require.NoError(t, err)
 
-	sites, err := repo.ListSites()
+	sites, err := repo.ListSites(context.Background())
 	require.NoError(t, err)
 
 	var got *route.Site
