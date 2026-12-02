@@ -75,7 +75,8 @@ func (x *Domain) GetName() string {
 
 type CreateDomainRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is 1-20 lowercase letters, digits and single hyphens between them.
+	// name is 1-20 lowercase letters, digits and hyphens, not starting or ending
+	// with a hyphen and not starting with "xn--".
 	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

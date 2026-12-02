@@ -5,6 +5,7 @@ package domain
 import (
 	"errors"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/appare45/load-balancer/internal/user"
@@ -15,11 +16,11 @@ import (
 const MaxNameLength = 20
 
 // ErrInvalidName is returned for a name that is not 1-MaxNameLength lowercase
-// letters, digits and single hyphens between them. Two hyphens in a row are
-// refused because "xn--" starts an encoded label.
+// letters, digits and hyphens, that starts or ends with a hyphen, or that
+// starts with "xn--", which marks an encoded label.
 var ErrInvalidName = errors.New("invalid domain name")
 
-var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var validName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 
 // ID identifies a Domain.
 type ID string
@@ -36,7 +37,7 @@ type Domain struct {
 
 // ValidateName returns ErrInvalidName unless name can be part of a host name.
 func ValidateName(name string) error {
-	if len(name) > MaxNameLength || !validName.MatchString(name) {
+	if len(name) > MaxNameLength || !validName.MatchString(name) || strings.HasPrefix(name, "xn--") {
 		return ErrInvalidName
 	}
 	return nil
