@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"github.com/appare45/load-balancer/internal/session"
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 // mockSessions is a sessionManager scripted by the test, for checking which
@@ -34,7 +35,7 @@ func (m *mockSessions) Create(c session.Client) (*session.Session, string, error
 	return s, args.String(1), args.Error(2)
 }
 
-func (m *mockSessions) SignIn(old *session.Session, userID string, c session.Client) (string, error) {
+func (m *mockSessions) SignIn(old *session.Session, userID user.ID, c session.Client) (string, error) {
 	args := m.Called(old, userID, c)
 	return args.String(0), args.Error(1)
 }

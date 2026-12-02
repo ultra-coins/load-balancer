@@ -41,5 +41,5 @@ func run() error {
 		return err
 	}
 
-	return web.Run(*c, a)
+	return web.Run(*c, a, st.Targets())
 }

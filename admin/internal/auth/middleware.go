@@ -14,7 +14,7 @@ import (
 
 // Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
-	UserID string
+	UserID user.ID
 }
 
 // RequireSignIn answers unauthenticated to browsers that are not signed in, and

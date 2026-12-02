@@ -25,5 +25,5 @@ func (s userService) GetMe(ctx context.Context, _ *connect.Request[adminv1.GetMe
 	if err != nil {
 		return nil, fmt.Errorf("finding user: %w", err)
 	}
-	return connect.NewResponse(&adminv1.GetMeResponse{Id: u.ID, Email: u.Email}), nil
+	return connect.NewResponse(&adminv1.GetMeResponse{Id: string(u.ID), Email: u.Email}), nil
 }
