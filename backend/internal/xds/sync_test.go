@@ -22,7 +22,7 @@ type fakeSites struct {
 	err   error
 }
 
-func (f *fakeSites) ListSites() ([]route.Site, error) { return f.sites, f.err }
+func (f *fakeSites) ListSites(context.Context) ([]route.Site, error) { return f.sites, f.err }
 
 var testConf = conf.XDSConf{NodeID: "node", RouteName: "route", ListenerName: "listener", ListenerPort: 10000, HostSuffix: "lb.local"}
 
@@ -50,16 +50,27 @@ func TestSync(t *testing.T) {
 	s := NewSyncer(testConf, sites, c)
 
 	require.NoError(t, s.Sync(ctx))
-	assert.Equal(t, "1", version(t, c))
-
-	require.NoError(t, s.Sync(ctx))
-	assert.Equal(t, "1", version(t, c), "unchanged sites keep the version")
+	first := version(t, c)
 
 	sites.sites = []route.Site{site("d1", "10.0.0.2")}
 	require.NoError(t, s.Sync(ctx))
-	assert.Equal(t, "2", version(t, c), "changed sites get a new version")
+	second := version(t, c)
+	assert.NotEqual(t, first, second, "changed sites get a new version")
 
 	sites.err = errors.New("db down")
 	require.Error(t, s.Sync(ctx))
-	assert.Equal(t, "2", version(t, c), "a failed read keeps the last snapshot")
+	assert.Equal(t, second, version(t, c), "a failed read keeps the last snapshot")
+}
+
+func TestSyncVersionSurvivesRestart(t *testing.T) {
+	ctx := context.Background()
+	sites := &fakeSites{sites: []route.Site{site("d1", "10.0.0.1")}}
+
+	versions := make([]string, 2)
+	for i := range versions {
+		c := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
+		require.NoError(t, NewSyncer(testConf, sites, c).Sync(ctx))
+		versions[i] = version(t, c)
+	}
+	assert.Equal(t, versions[0], versions[1])
 }

@@ -3,6 +3,7 @@
 package route
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -65,5 +66,5 @@ type Repository interface {
 type SiteReader interface {
 	// ListSites returns a site for every route, with the target group and
 	// targets it points to.
-	ListSites() ([]Site, error)
+	ListSites(ctx context.Context) ([]Site, error)
 }

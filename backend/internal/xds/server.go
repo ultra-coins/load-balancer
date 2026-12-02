@@ -17,7 +17,6 @@ import (
 	secretservice "github.com/envoyproxy/go-control-plane/envoy/service/secret/v3"
 	"github.com/envoyproxy/go-control-plane/pkg/cache/v3"
 	"github.com/envoyproxy/go-control-plane/pkg/server/v3"
-	"github.com/envoyproxy/go-control-plane/pkg/test/v3"
 
 	"github.com/appare45/load-balancer/internal/conf"
 )
@@ -36,7 +35,7 @@ func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache)
 			PermitWithoutStream: true,
 		}),
 	)
-	register(grpcServer, server.NewServer(ctx, snapshotCache, &test.Callbacks{}))
+	register(grpcServer, server.NewServer(ctx, snapshotCache, newCallbacks()))
 
 	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", fmt.Sprintf(":%d", c.Port))
 	if err != nil {
