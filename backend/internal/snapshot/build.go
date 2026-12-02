@@ -3,10 +3,14 @@
 package snapshot
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -61,8 +65,10 @@ func Validate(hostSuffix string, sites []routemodel.Site) (valid []routemodel.Si
 
 // BuildSnapshot returns the snapshot that sends the traffic of each site's
 // host to its target group. Sites that Validate rejects are left out and
-// returned, so that one broken site does not stop the others.
-func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*cache.Snapshot, []Rejection, error) {
+// returned, so that one broken site does not stop the others. The version is
+// the hash of the resources, so equal sites give equal versions, including
+// across restarts.
+func BuildSnapshot(c conf.XDSConf, sites []routemodel.Site) (*cache.Snapshot, []Rejection, error) {
 	sites, rejected := Validate(c.HostSuffix, sites)
 	var clusters []types.Resource
 	seen := map[string]bool{}
@@ -75,7 +81,7 @@ func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*ca
 		virtualHosts = append(virtualHosts, makeVirtualHost(c.HostSuffix, s))
 	}
 
-	snap, err := cache.NewSnapshot(version, map[resource.Type][]types.Resource{
+	snap, err := cache.NewSnapshot("", map[resource.Type][]types.Resource{
 		resource.ClusterType: clusters,
 		resource.RouteType: {&route.RouteConfiguration{
 			Name:                     c.RouteName,
@@ -84,7 +90,43 @@ func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*ca
 		}},
 		resource.ListenerType: {HTTPListener(c)},
 	})
-	return snap, rejected, err
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := setContentVersion(snap); err != nil {
+		return nil, nil, err
+	}
+	return snap, rejected, nil
+}
+
+// setContentVersion sets the hash of the resources as the version of every
+// resource type that the snapshot serves.
+func setContentVersion(snap *cache.Snapshot) error {
+	h := sha256.New()
+	opts := proto.MarshalOptions{Deterministic: true}
+	for _, res := range snap.Resources {
+		names := make([]string, 0, len(res.Items))
+		for name := range res.Items {
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		for _, name := range names {
+			b, err := opts.Marshal(res.Items[name].Resource)
+			if err != nil {
+				return fmt.Errorf("marshal %s: %w", name, err)
+			}
+			fmt.Fprintf(h, "%d:%s:%d:", len(name), name, len(b))
+			h.Write(b)
+		}
+		h.Write([]byte{0})
+	}
+	version := hex.EncodeToString(h.Sum(nil))
+	for i := range snap.Resources {
+		if snap.Resources[i].Items != nil {
+			snap.Resources[i].Version = version
+		}
+	}
+	return nil
 }
 
 // Host returns the host name the site's domain is served on under hostSuffix.

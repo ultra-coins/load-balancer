@@ -42,7 +42,7 @@ func TestBuildSnapshot(t *testing.T) {
 	}
 	for name, sites := range cases {
 		t.Run(name, func(t *testing.T) {
-			snap, rejected, err := BuildSnapshot(testConf, "v1", sites)
+			snap, rejected, err := BuildSnapshot(testConf, sites)
 			require.NoError(t, err)
 			require.Empty(t, rejected)
 			require.NoError(t, snap.Consistent())
@@ -65,7 +65,7 @@ func TestBuildSnapshotLeavesOutInvalidSites(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			snap, rejected, err := BuildSnapshot(testConf, "v1", tc.sites)
+			snap, rejected, err := BuildSnapshot(testConf, tc.sites)
 			require.NoError(t, err)
 
 			require.Len(t, rejected, len(tc.rejected))
@@ -77,6 +77,25 @@ func TestBuildSnapshotLeavesOutInvalidSites(t *testing.T) {
 			assert.Len(t, rc.VirtualHosts, len(tc.sites)-len(tc.rejected))
 		})
 	}
+}
+
+func TestBuildSnapshotVersion(t *testing.T) {
+	g := group("g1", "u1", target.Target{IP: "10.0.0.1", Port: 80})
+	moved := group("g1", "u1", target.Target{IP: "10.0.0.2", Port: 80})
+
+	version := func(sites ...routemodel.Site) string {
+		return mustSnapshot(t, sites...).GetVersion(resource.ClusterType)
+	}
+	assert.Equal(t, version(site("d1", "web", "u1", g)), version(site("d1", "web", "u1", g)))
+	assert.NotEqual(t, version(site("d1", "web", "u1", g)), version(site("d1", "web", "u1", moved)))
+	assert.Empty(t, mustSnapshot(t, site("d1", "web", "u1", g)).GetVersion(resource.EndpointType), "types that are not served have no version")
+}
+
+func mustSnapshot(t *testing.T, sites ...routemodel.Site) *cache.Snapshot {
+	t.Helper()
+	snap, _, err := BuildSnapshot(testConf, sites)
+	require.NoError(t, err)
+	return snap
 }
 
 // snapshotJSON renders every resource of the snapshot as JSON, keyed by type

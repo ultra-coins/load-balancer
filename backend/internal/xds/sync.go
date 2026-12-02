@@ -3,16 +3,12 @@ package xds
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/envoyproxy/go-control-plane/pkg/cache/v3"
+	"github.com/envoyproxy/go-control-plane/pkg/resource/v3"
 
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/route"
@@ -53,30 +49,22 @@ func (s *Syncer) Run(ctx context.Context) {
 }
 
 // Sync builds the snapshot from the current sites and sets it, versioned by
-// the hash of its resources, unless that version is already set.
+// its content version, unless that version is already set.
 func (s *Syncer) Sync(ctx context.Context) error {
 	sites, err := s.sites.ListSites(ctx)
 	if err != nil {
 		return fmt.Errorf("list sites: %w", err)
 	}
-	snap, rejected, err := snapshot.BuildSnapshot(s.conf, "", sites)
+	snap, rejected, err := snapshot.BuildSnapshot(s.conf, sites)
 	if err != nil {
 		return fmt.Errorf("build snapshot: %w", err)
 	}
 	if err := snap.Consistent(); err != nil {
 		return fmt.Errorf("snapshot inconsistency: %w", err)
 	}
-	version, err := contentVersion(snap)
-	if err != nil {
-		return fmt.Errorf("version snapshot: %w", err)
-	}
+	version := snap.GetVersion(resource.ListenerType)
 	if version == s.version {
 		return nil
-	}
-	for i := range snap.Resources {
-		if snap.Resources[i].Items != nil {
-			snap.Resources[i].Version = version
-		}
 	}
 	if err := s.cache.SetSnapshot(ctx, s.conf.NodeID, snap); err != nil {
 		return fmt.Errorf("set snapshot: %w", err)
@@ -88,28 +76,4 @@ func (s *Syncer) Sync(ctx context.Context) error {
 	}
 	slog.Info("snapshot updated", "version", version, "sites", len(sites)-len(rejected))
 	return nil
-}
-
-// contentVersion returns a version that is equal for snapshots with equal
-// resources, including across restarts.
-func contentVersion(snap *cache.Snapshot) (string, error) {
-	h := sha256.New()
-	opts := proto.MarshalOptions{Deterministic: true}
-	for _, res := range snap.Resources {
-		names := make([]string, 0, len(res.Items))
-		for name := range res.Items {
-			names = append(names, name)
-		}
-		slices.Sort(names)
-		for _, name := range names {
-			b, err := opts.Marshal(res.Items[name].Resource)
-			if err != nil {
-				return "", fmt.Errorf("marshal %s: %w", name, err)
-			}
-			fmt.Fprintf(h, "%d:%s:%d:", len(name), name, len(b))
-			h.Write(b)
-		}
-		h.Write([]byte{0})
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }

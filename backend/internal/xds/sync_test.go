@@ -61,25 +61,3 @@ func TestSync(t *testing.T) {
 	require.Error(t, s.Sync(ctx))
 	assert.Equal(t, second, version(t, c), "a failed read keeps the last snapshot")
 }
-
-func TestSyncVersionSurvivesRestart(t *testing.T) {
-	ctx := context.Background()
-	sites := &fakeSites{sites: []route.Site{site("d1", "10.0.0.1")}}
-
-	versions := make([]string, 2)
-	for i := range versions {
-		c := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
-		require.NoError(t, NewSyncer(testConf, sites, c).Sync(ctx))
-		versions[i] = version(t, c)
-	}
-	assert.Equal(t, versions[0], versions[1])
-}
-
-func TestSyncLeavesUnservedTypesUnversioned(t *testing.T) {
-	c := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
-	require.NoError(t, NewSyncer(testConf, &fakeSites{sites: []route.Site{site("d1", "10.0.0.1")}}, c).Sync(context.Background()))
-
-	snap, err := c.GetSnapshot(testConf.NodeID)
-	require.NoError(t, err)
-	assert.Empty(t, snap.GetVersion(resource.EndpointType))
-}
