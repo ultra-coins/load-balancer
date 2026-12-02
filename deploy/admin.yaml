@@ -31,15 +31,10 @@ spec:
           # TODO: イメージを公開する workflow がまだ無い。ghcr.io に push してから、タグを実在するものにすること
           image: ghcr.io/appare45/load-balancer-admin:latest
           env:
-            # DB_DSN の $(DB_PASSWORD) は、Kubernetes が上の env から展開する(順序に依存するので、DB_PASSWORD を先に置く)。
-            # サーバー証明書は自己署名 CA 発行で検証できないため sslmode=require(pg_hba が hostssl を要求する)
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: load-balancer-postgresql
-                  key: password
+            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する。
+            # サーバー証明書も同じ CA で発行されているので、ca.crt で verify-full の検証ができる
             - name: DB_DSN
-              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer password=$(DB_PASSWORD) dbname=load_balancer port=5432 sslmode=require
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
             - name: PUBLIC_URL
               value: https://lb.dev3.appare45.com
             - name: OIDC_ISSUER
@@ -60,6 +55,14 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 4000
+          volumeMounts:
+            - name: postgres-client
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: postgres-client
+          secret:
+            secretName: load-balancer-postgres-client
 ---
 apiVersion: v1
 kind: Service

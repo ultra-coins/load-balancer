@@ -26,13 +26,9 @@ spec:
           # TODO: イメージを公開する workflow がまだ無い(admin と同じ)
           image: ghcr.io/appare45/load-balancer-xds:latest
           env:
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: load-balancer-postgresql
-                  key: password
+            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
-              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer password=$(DB_PASSWORD) dbname=load_balancer port=5432 sslmode=require
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
             # envoy の bootstrap(envoy.yaml)の node.cluster と合わせること
             - name: XDS_NODE_CLUSTER
               value: load-balancer
@@ -45,6 +41,14 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 18000
+          volumeMounts:
+            - name: postgres-client
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: postgres-client
+          secret:
+            secretName: load-balancer-postgres-client
 ---
 apiVersion: v1
 kind: Service
