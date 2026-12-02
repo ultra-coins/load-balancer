@@ -33,8 +33,12 @@ jobs:
           go-version-file: admin/go.mod
           cache-dependency-path: admin/go.sum
       - uses: ariga/setup-atlas@v0
+      - name: Create the Atlas dev database
+        run: psql "postgres://admin:password@localhost:5432/test" -c "CREATE DATABASE atlas_dev"
       - name: Check migrations
         working-directory: .
+        env:
+          ATLAS_ENV: ci
         run: make migrate-check
       - name: Migrate
         run: >-
