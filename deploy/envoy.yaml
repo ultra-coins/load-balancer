@@ -1,0 +1,179 @@
+# load-balancer のデータプレーン。envoy と、LDS/CDS を配る xds を、同じ Pod に入れる(xds はサイドカー)。
+# envoy-gateway(uc-gateway)の背後に置き、*.lb-stg.ultra-coins.net の通信を中継させる。
+# xds は、スナップショットをプロセス内に持ち、DB を poll する。envoy の台数だけ xds も動く(3 台)。
+# スナップショットの version は内容のハッシュなので、どの Pod の xds も同じ DB なら同じ版を配る
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+data:
+  envoy.yaml: |
+    node:
+      id: load-balancer-envoy
+      cluster: load-balancer
+    admin:
+      address:
+        socket_address: { address: 127.0.0.1, port_value: 9901 }
+    dynamic_resources:
+      lds_config:
+        resource_api_version: V3
+        api_config_source:
+          api_type: GRPC
+          transport_api_version: V3
+          set_node_on_first_message_only: true
+          grpc_services:
+            - envoy_grpc: { cluster_name: xds_cluster }
+      cds_config:
+        resource_api_version: V3
+        api_config_source:
+          api_type: GRPC
+          transport_api_version: V3
+          set_node_on_first_message_only: true
+          grpc_services:
+            - envoy_grpc: { cluster_name: xds_cluster }
+    static_resources:
+      clusters:
+        - name: xds_cluster
+          type: STRICT_DNS
+          connect_timeout: 1s
+          typed_extension_protocol_options:
+            envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+              "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+              explicit_http_config:
+                http2_protocol_options: {}
+          load_assignment:
+            cluster_name: xds_cluster
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address: { address: 127.0.0.1, port_value: 18000 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: load-balancer-envoy
+  template:
+    metadata:
+      labels:
+        app: load-balancer-envoy
+    spec:
+      enableServiceLinks: false
+      # 3 台を別々の rack に置き、1 rack の障害で全台が落ちないようにする。
+      # 標準の topology.kubernetes.io/zone ラベルを使う(値は zone-<rack 名> で、infra の nix/inventory/green.json が正。
+      # k8s/valkey と同じ)。rack が 3 つ未満だと、残りが Pending になる(DoNotSchedule)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: load-balancer-envoy
+      imagePullSecrets:
+        - name: load-balancer-ghcr
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:v1.40.2
+          args: ["-c", "/etc/envoy/envoy.yaml"]
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 10000
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+        - name: xds
+          image: ghcr.io/appare45/load-balancer-xds:latest
+          env:
+            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
+            - name: DB_DSN
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
+            # envoy の bootstrap(上の ConfigMap)の node.cluster と合わせること
+            - name: XDS_NODE_CLUSTER
+              value: load-balancer
+            # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。下の HTTPRoute の hostnames と合わせること
+            - name: XDS_HOST_SUFFIX
+              value: lb-stg.ultra-coins.net
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          # envoy から 127.0.0.1:18000 で繋ぐだけで、Service は作らない
+          ports:
+            - containerPort: 18000
+          volumeMounts:
+            - name: postgres-client
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: load-balancer-envoy
+        - name: postgres-client
+          secret:
+            secretName: load-balancer-postgres-client
+---
+# node drain で、複数の Pod が同時に evict されないようにする
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: load-balancer-envoy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+spec:
+  selector:
+    app: load-balancer-envoy
+  ports:
+    - port: 80
+      targetPort: 10000
+---
+# *.lb-stg.ultra-coins.net は、uc-gateway に HTTPS のリスナーも証明書も無い(dev3.appare45.com のワイルドカードの対象外)ので、
+# いまは http(80)リスナーだけに付ける。HTTPS にするには、uc-gateway に *.lb-stg.ultra-coins.net のリスナーと証明書を足すこと
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+spec:
+  parentRefs:
+    - name: uc-gateway
+      namespace: envoy-gateway-system
+      sectionName: http
+  hostnames:
+    - "*.lb-stg.ultra-coins.net"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: load-balancer-envoy
+          port: 80
