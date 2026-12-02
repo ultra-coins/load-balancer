@@ -1,4 +1,4 @@
-.PHONY: admin proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
+.PHONY: admin xds proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
 
 HOSTS_MARK = \# load-balancer
 
@@ -8,18 +8,24 @@ admin:
 	docker compose down admin
 	docker compose up -d admin
 
+# Rebuild and restart only the xds service.
+xds:
+	docker compose build xds
+	docker compose down xds
+	docker compose up -d xds
+
 # The Atlas env of admin/atlas.hcl: gorm on hosts with docker, devcontainer in
 # the devcontainer, ci in CI.
 ATLAS_ENV ?= gorm
 
 # Write a migration for the changes of the GORM models: make migrate-diff NAME=add_foo
 migrate-diff:
-	cd admin && atlas migrate diff $(NAME) --env $(ATLAS_ENV)
+	cd backend && atlas migrate diff $(NAME) --env $(ATLAS_ENV)
 
 # Fail if the GORM models have changes that no migration covers. The migration
-# that would cover them is left in admin/migrations.
+# that would cover them is left in backend/migrations.
 migrate-check:
-	@cd admin && atlas migrate diff migrate_check --env $(ATLAS_ENV) && \
+	@cd backend && atlas migrate diff migrate_check --env $(ATLAS_ENV) && \
 	if [ -n "$$(git status --porcelain -- migrations)" ]; then \
 		echo "migrations are behind the GORM models; run make migrate-diff NAME=<name> and commit the result" >&2; \
 		git status --porcelain -- migrations >&2; \
@@ -27,24 +33,24 @@ migrate-check:
 		exit 1; \
 	fi
 
-# Regenerate admin/gen from proto/.
+# Regenerate backend/gen from proto/.
 proto:
-	cd admin && go tool buf lint .. && go tool buf generate .. --template ../buf.gen.yaml
+	cd backend && go tool buf lint .. && go tool buf generate .. --template ../buf.gen.yaml
 
-# Fail if admin/gen is behind proto/.
+# Fail if backend/gen is behind proto/.
 proto-check: proto
-	@if [ -n "$$(git status --porcelain -- admin/gen)" ]; then \
-		echo "admin/gen is behind proto/; run make proto and commit the result" >&2; \
-		git status --porcelain -- admin/gen >&2; \
+	@if [ -n "$$(git status --porcelain -- backend/gen)" ]; then \
+		echo "backend/gen is behind proto/; run make proto and commit the result" >&2; \
+		git status --porcelain -- backend/gen >&2; \
 		exit 1; \
 	fi
 
-# Run the admin tests. The ones that use postgres need TEST_DB_DSN; without it
+# Run the backend tests. The ones that use postgres need TEST_DB_DSN; without it
 # they are skipped, and this says so. Apply the migrations to that database
-# first: atlas migrate apply --dir file://admin/migrations --url <TEST_DB_DSN as URL>
+# first: atlas migrate apply --dir file://backend/migrations --url <TEST_DB_DSN as URL>
 test:
 	@[ -n "$$TEST_DB_DSN" ] || echo "WARNING: TEST_DB_DSN is not set; the tests that use postgres are skipped" >&2
-	cd admin && go test ./...
+	cd backend && go test ./...
 
 # Make "dex" resolve to this machine, so the browser reaches dex under the same
 # name as the admin container does. Needs sudo; safe to run twice.
