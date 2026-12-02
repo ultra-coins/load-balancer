@@ -19,9 +19,14 @@ services:
       target: xds
   envoy:
     image: envoyproxy/envoy:v1.40.2
+    command: ["-c", "/etc/envoy/envoy.yaml"]
+    volumes:
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
     ports:
       - "9901:9901"
       - "10000:10000"
+    depends_on:
+      - xds
   # Resolves *.lb.local to envoy; everything else (service names, external)
   # is forwarded to Docker's embedded DNS. Fixed IP so containers can use it in `dns:`.
   coredns:

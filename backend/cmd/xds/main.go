@@ -7,6 +7,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/xds"
 )
 
 func main() {
@@ -16,12 +19,16 @@ func main() {
 	}
 }
 
-// run starts the xDS server and returns when it stops.
+// run serves the snapshot to envoy and returns when the server stops.
 func run() error {
+	c, err := conf.NewXDSConf()
+	if err != nil {
+		return err
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	slog.Info("xds started")
-	<-ctx.Done()
-	return nil
+	slog.Info("xds started", "port", c.Port, "nodeID", c.NodeID)
+	return xds.Run(ctx, *c, xds.GenerateSnapshot(*c))
 }

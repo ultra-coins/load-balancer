@@ -13,6 +13,7 @@
 | `backend/migrations/` | Atlas のマイグレーション（`make migrate-diff`） |
 | `proto/` | Protocol Buffers 定義 |
 | `web/` | フロントエンド |
+| `envoy/` | envoy の bootstrap（xds に接続して設定を受け取る） |
 | `coredns/` | `*.lb.local` を envoy に向ける CoreDNS の設定 |
 | `dex-config.yaml` | OIDC プロバイダ dex の設定 |
 | `compose.yaml` | admin, xds, envoy, coredns, dex, postgres の構成 |
