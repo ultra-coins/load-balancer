@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: admin
+        working-directory: backend
     # The store tests run against this postgres.
     services:
       postgres:
@@ -30,8 +30,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: admin/go.mod
-          cache-dependency-path: admin/go.sum
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
       - uses: ariga/setup-atlas@v0
       - name: Create the Atlas dev database
         run: psql "postgres://admin:password@localhost:5432/test" -c "CREATE DATABASE atlas_dev"

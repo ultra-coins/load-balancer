@@ -1,6 +1,8 @@
 services:
   admin:
-    build: ./admin
+    build:
+      context: ./backend
+      target: admin
     ports:
       - "4000:4000"
     env_file: .env
@@ -11,6 +13,10 @@ services:
         condition: service_started
     # dex has no healthcheck, so the OIDC discovery in startup may lose the race.
     restart: on-failure
+  xds:
+    build:
+      context: ./backend
+      target: xds
   envoy:
     image: envoyproxy/envoy:v1.40.2
     ports:
