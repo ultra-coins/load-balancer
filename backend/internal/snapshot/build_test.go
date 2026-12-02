@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	"github.com/envoyproxy/go-control-plane/pkg/cache/v3"
 	"github.com/envoyproxy/go-control-plane/pkg/resource/v3"
 	"github.com/gkampitakis/go-snaps/snaps"
@@ -41,28 +42,39 @@ func TestBuildSnapshot(t *testing.T) {
 	}
 	for name, sites := range cases {
 		t.Run(name, func(t *testing.T) {
-			snap, err := BuildSnapshot(testConf, "v1", sites)
+			snap, rejected, err := BuildSnapshot(testConf, "v1", sites)
 			require.NoError(t, err)
+			require.Empty(t, rejected)
 			require.NoError(t, snap.Consistent())
 			snaps.MatchStandaloneJSON(t, snapshotJSON(t, snap))
 		})
 	}
 }
 
-func TestBuildSnapshotRejectsInvalidSites(t *testing.T) {
+func TestBuildSnapshotLeavesOutInvalidSites(t *testing.T) {
 	g := group("g1", "u1", target.Target{IP: "10.0.0.1", Port: 80})
+	good := site("d1", "web", "u1", g)
 
 	cases := map[string]struct {
-		sites []routemodel.Site
-		want  error
+		sites    []routemodel.Site
+		rejected []domain.ID
+		want     error
 	}{
-		"group of another user": {[]routemodel.Site{site("d1", "web", "u2", g)}, ErrCrossOwner},
-		"same host twice":       {[]routemodel.Site{site("d1", "web", "u1", g), site("d1", "web", "u1", g)}, ErrDuplicateHost},
+		"group of another user": {[]routemodel.Site{good, site("d2", "api", "u2", g)}, []domain.ID{"d2"}, ErrCrossOwner},
+		"same host twice":       {[]routemodel.Site{good, good}, []domain.ID{"d1", "d1"}, ErrDuplicateHost},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := BuildSnapshot(testConf, "v1", tc.sites)
-			assert.ErrorIs(t, err, tc.want)
+			snap, rejected, err := BuildSnapshot(testConf, "v1", tc.sites)
+			require.NoError(t, err)
+
+			require.Len(t, rejected, len(tc.rejected))
+			for i, r := range rejected {
+				assert.Equal(t, tc.rejected[i], r.Site.Domain.ID)
+				assert.ErrorIs(t, r.Err, tc.want)
+			}
+			rc := snap.GetResources(resource.RouteType)[testConf.RouteName].(*route.RouteConfiguration)
+			assert.Len(t, rc.VirtualHosts, len(tc.sites)-len(tc.rejected))
 		})
 	}
 }

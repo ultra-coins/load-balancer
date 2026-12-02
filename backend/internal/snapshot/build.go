@@ -25,33 +25,45 @@ var (
 	// ErrCrossOwner is returned when a site sends traffic to a target group
 	// of another user.
 	ErrCrossOwner = errors.New("site routes to a target group of another user")
-	// ErrDuplicateHost is returned when two sites are served on the same host.
+	// ErrDuplicateHost is returned when more than one site is served on the
+	// same host.
 	ErrDuplicateHost = errors.New("host served by more than one site")
 )
 
-// Validate returns the first of ErrCrossOwner and ErrDuplicateHost that the sites would cause in the snapshot.
-func Validate(hostSuffix string, sites []routemodel.Site) error {
-	hosts := make(map[string]bool, len(sites))
+// Rejection is a site left out of the snapshot, with why.
+type Rejection struct {
+	Site routemodel.Site
+	// Err wraps ErrCrossOwner or ErrDuplicateHost.
+	Err error
+}
+
+// Validate splits the sites into those that can be served and those that
+// cannot. Of sites sharing a host none is served, since which of them owns the
+// host is not known.
+func Validate(hostSuffix string, sites []routemodel.Site) (valid []routemodel.Site, rejected []Rejection) {
+	sitesOfHost := make(map[string]int, len(sites))
 	for _, s := range sites {
-		if s.Destination.Group.UserID != s.Domain.UserID {
-			return fmt.Errorf("domain %s, target group %s: %w", s.Domain.ID, s.Destination.Group.ID, ErrCrossOwner)
-		}
-		host := Host(hostSuffix, s)
-		if hosts[host] {
-			return fmt.Errorf("host %s: %w", host, ErrDuplicateHost)
-		}
-		hosts[host] = true
+		sitesOfHost[Host(hostSuffix, s)]++
 	}
-	return nil
+	for _, s := range sites {
+		host := Host(hostSuffix, s)
+		switch {
+		case s.Destination.Group.UserID != s.Domain.UserID:
+			rejected = append(rejected, Rejection{s, fmt.Errorf("domain %s, target group %s: %w", s.Domain.ID, s.Destination.Group.ID, ErrCrossOwner)})
+		case sitesOfHost[host] > 1:
+			rejected = append(rejected, Rejection{s, fmt.Errorf("domain %s, host %s: %w", s.Domain.ID, host, ErrDuplicateHost)})
+		default:
+			valid = append(valid, s)
+		}
+	}
+	return valid, rejected
 }
 
 // BuildSnapshot returns the snapshot that sends the traffic of each site's
-// host to its target group. It returns what Validate returns
-// for sites that would give a wrong configuration.
-func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*cache.Snapshot, error) {
-	if err := Validate(c.HostSuffix, sites); err != nil {
-		return nil, err
-	}
+// host to its target group. Sites that Validate rejects are left out and
+// returned, so that one broken site does not stop the others.
+func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*cache.Snapshot, []Rejection, error) {
+	sites, rejected := Validate(c.HostSuffix, sites)
 	var clusters []types.Resource
 	seen := map[string]bool{}
 	virtualHosts := make([]*route.VirtualHost, 0, len(sites))
@@ -63,7 +75,7 @@ func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*ca
 		virtualHosts = append(virtualHosts, makeVirtualHost(c.HostSuffix, s))
 	}
 
-	return cache.NewSnapshot(version, map[resource.Type][]types.Resource{
+	snap, err := cache.NewSnapshot(version, map[resource.Type][]types.Resource{
 		resource.ClusterType: clusters,
 		resource.RouteType: {&route.RouteConfiguration{
 			Name:                     c.RouteName,
@@ -72,6 +84,7 @@ func BuildSnapshot(c conf.XDSConf, version string, sites []routemodel.Site) (*ca
 		}},
 		resource.ListenerType: {HTTPListener(c)},
 	})
+	return snap, rejected, err
 }
 
 // Host returns the host name the site's domain is served on under hostSuffix.
