@@ -26,8 +26,44 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        # クライアント証明書の鍵を、group の読み取り権限で読む
+        fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
+      # backend/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。適用済みのものは飛ばす。
+      # 失敗すると新しい Pod は起動せず、成功するまでやり直す(古い Pod は動き続ける)。
+      # xds はこの順序の対象外なので、スキーマの変更は、古いコードでも動く形にすること
+      initContainers:
+        - name: migrate
+          image: ghcr.io/appare45/load-balancer-migrate:latest
+          args:
+            - migrate
+            - apply
+            - --dir=file:///migrations
+            # パスワードはなく、クライアント証明書(postgres-client.yaml)で認証する
+            - --url=postgres://load_balancer@postgres-rw.postgres.svc.cluster.local:5432/load_balancer?search_path=public&sslmode=verify-full&sslrootcert=/certs/ca.crt&sslcert=/certs/tls.crt&sslkey=/certs/tls.key
+          env:
+            - name: HOME
+              value: /tmp
+            - name: ATLAS_NO_UPDATE_NOTIFIER
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: postgres-client
+              mountPath: /certs
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: admin
           # TODO: イメージを公開する workflow がまだ無い。ghcr.io に push してから、タグを実在するものにすること
@@ -65,6 +101,9 @@ spec:
         - name: postgres-client
           secret:
             secretName: load-balancer-postgres-client
+            defaultMode: 0640
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
