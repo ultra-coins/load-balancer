@@ -20,8 +20,8 @@ var (
 // GroupID identifies a Group.
 type GroupID string
 
-// TargetID identifies a Target.
-type TargetID string
+// ID identifies a Target.
+type ID string
 
 // Group is a user's named set of targets.
 type Group struct {
@@ -37,10 +37,10 @@ func (Group) TableName() string { return "target_groups" }
 
 // Target is one backend address in a Group.
 type Target struct {
-	ID            TargetID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	TargetGroupID GroupID  `gorm:"type:uuid;not null;index"`
-	IP            string   `gorm:"type:inet;not null"`
-	Port          int      `gorm:"not null"`
+	ID            ID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	TargetGroupID GroupID `gorm:"type:uuid;not null;index"`
+	IP            string  `gorm:"type:inet;not null"`
+	Port          int     `gorm:"not null"`
 }
 
 func (Target) TableName() string { return "targets" }
