@@ -80,6 +80,7 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 10000
+            - containerPort: 10443
           volumeMounts:
             - name: config
               mountPath: /etc/envoy
@@ -98,11 +99,15 @@ spec:
   selector:
     app: load-balancer-envoy
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 10000
+    # uc-gateway の TLS パススルー(TLSRoute)の先。TLS は envoy で終端する
+    - name: tls
+      port: 443
+      targetPort: 10443
 ---
-# *.lb-stg.ultra-coins.net は、uc-gateway に HTTPS のリスナーも証明書も無い(dev3.appare45.com のワイルドカードの対象外)ので、
-# いまは http(80)リスナーだけに付ける。HTTPS にするには、uc-gateway に *.lb-stg.ultra-coins.net のリスナーと証明書を足すこと
+# http(80)。TLS は uc-gateway では終端せず、下の TLSRoute でパススルーする(443 は envoy が終端する)
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -123,3 +128,23 @@ spec:
       backendRefs:
         - name: load-balancer-envoy
           port: 80
+---
+# TLS パススルー(uc-gateway の tlsPassthroughListeners の lb-stg-ultra-coins-net。infra の base/envoy-gateway)。
+# SNI が *.lb-stg.ultra-coins.net の通信を、暗号化したまま envoy の 443(Pod の 10443)へ中継する。
+# TODO: envoy が 10443 で TLS を終端する設定(証明書と、xds が配るリスナー)ができるまでは、443 は接続できない
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: load-balancer-envoy
+  namespace: load-balancer
+spec:
+  parentRefs:
+    - name: uc-gateway
+      namespace: envoy-gateway-system
+      sectionName: lb-stg-ultra-coins-net
+  hostnames:
+    - "*.lb-stg.ultra-coins.net"
+  rules:
+    - backendRefs:
+        - name: load-balancer-envoy
+          port: 443
