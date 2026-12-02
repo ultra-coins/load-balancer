@@ -47,8 +47,6 @@ func signedIn(id string) *session.Session {
 	return &session.Session{ID: id, UserID: "user-1"}
 }
 
-const getMe = "/admin.v1.UserService/GetMe"
-
 // serve runs RequireSignIn around a handler that answers with the Principal's
 // user id, for a Connect unary request.
 func serve(h *Handler, r *http.Request) *httptest.ResponseRecorder {
@@ -65,7 +63,7 @@ func TestRequireSignIn(t *testing.T) {
 	t.Run("without a cookie it answers 401 and calls nothing", func(t *testing.T) {
 		m := &mockSessions{}
 
-		rec := serve(newHandler(m), request(http.MethodPost, getMe, ""))
+		rec := serve(newHandler(m), request(http.MethodPost, "/", ""))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 		assert.Contains(t, rec.Body.String(), `"code":"unauthenticated"`)
@@ -76,7 +74,7 @@ func TestRequireSignIn(t *testing.T) {
 		m := &mockSessions{}
 		m.On("Find", "cookie").Return(nil, session.ErrNotFound)
 
-		rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
+		rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 	})
@@ -85,7 +83,7 @@ func TestRequireSignIn(t *testing.T) {
 		m := &mockSessions{}
 		m.On("Find", "cookie").Return(&session.Session{ID: "id"}, nil)
 
-		rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
+		rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 	})
@@ -106,7 +104,7 @@ func TestRequireSignIn(t *testing.T) {
 				m := &mockSessions{}
 				setup(m)
 
-				rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
+				rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
 
 				assert.Equal(t, http.StatusInternalServerError, rec.Code)
 				assert.Contains(t, rec.Body.String(), `"code":"internal"`)
@@ -122,7 +120,7 @@ func TestRequireSignIn(t *testing.T) {
 		m.On("Find", "cookie").Return(s, nil)
 		m.On("Touch", s, browser).Return(nil, nil).Once()
 
-		rec := serve(newHandler(m), request(http.MethodPost, getMe, "cookie"))
+		rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
 
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Equal(t, "user-1", rec.Body.String())
