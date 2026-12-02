@@ -1,4 +1,4 @@
-.PHONY: admin test migrate-diff migrate-check hosts-add hosts-remove
+.PHONY: admin proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
 
 HOSTS_MARK = \# load-balancer
 
@@ -24,6 +24,18 @@ migrate-check:
 		echo "migrations are behind the GORM models; run make migrate-diff NAME=<name> and commit the result" >&2; \
 		git status --porcelain -- migrations >&2; \
 		git ls-files --others --exclude-standard -- migrations | xargs cat >&2; \
+		exit 1; \
+	fi
+
+# Regenerate admin/gen from proto/.
+proto:
+	cd admin && go tool buf lint .. && go tool buf generate .. --template ../buf.gen.yaml
+
+# Fail if admin/gen is behind proto/.
+proto-check: proto
+	@if [ -n "$$(git status --porcelain -- admin/gen)" ]; then \
+		echo "admin/gen is behind proto/; run make proto and commit the result" >&2; \
+		git status --porcelain -- admin/gen >&2; \
 		exit 1; \
 	fi
 
