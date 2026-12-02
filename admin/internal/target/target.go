@@ -6,10 +6,9 @@ package target
 import (
 	"errors"
 	"net/netip"
-	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/appare45/load-balancer/internal/naming"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
@@ -17,9 +16,6 @@ var (
 	// ErrDuplicateName is returned when the user already has a target group
 	// with that name.
 	ErrDuplicateName = errors.New("target group name already used")
-	// ErrInvalidName is returned for a target group whose name is blank or
-	// longer than MaxNameLength.
-	ErrInvalidName = errors.New("invalid target group name")
 	// ErrInvalidAddress is returned for a target whose ip is not an IPv4
 	// address or whose port is outside 1-65535.
 	ErrInvalidAddress = errors.New("invalid target address")
@@ -27,9 +23,6 @@ var (
 	// port twice.
 	ErrDuplicateTarget = errors.New("duplicate target address")
 )
-
-// MaxNameLength is the longest name of a Group, in characters.
-const MaxNameLength = 255
 
 // GroupID identifies a Group.
 type GroupID string
@@ -68,13 +61,9 @@ func (t Target) Validate() error {
 	return nil
 }
 
-// Validate returns ErrInvalidName for a name that is blank or longer than
-// MaxNameLength.
+// Validate returns naming.ErrInvalid unless the group has a valid name.
 func (g Group) Validate() error {
-	if strings.TrimSpace(g.Name) == "" || utf8.RuneCountInString(g.Name) > MaxNameLength {
-		return ErrInvalidName
-	}
-	return nil
+	return naming.Validate(g.Name)
 }
 
 // ValidateGroup checks what CreateGroup needs: a valid name and valid targets
