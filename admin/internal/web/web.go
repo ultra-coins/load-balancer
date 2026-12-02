@@ -2,7 +2,7 @@ package web
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -12,13 +12,13 @@ import (
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/httplog/v3"
 )
 
 func Run(c conf.Conf, a *auth.Handler) error {
 	r := chi.NewRouter()
 	r.Use(client.Middleware(c.Proxy.TrustedProxies, c.Proxy.ClientIPHeader))
-	r.Use(middleware.Logger)
+	r.Use(httplog.RequestLogger(slog.Default(), nil))
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Hello World!"))
 	})
@@ -33,7 +33,7 @@ func Run(c conf.Conf, a *auth.Handler) error {
 		r.Mount(path, h)
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
-	log.Printf("Starting server on %s", addr)
+	slog.Info("starting server", "addr", addr)
 	if err := http.ListenAndServe(addr, r); err != nil {
 		return err
 	}

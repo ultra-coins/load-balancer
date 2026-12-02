@@ -3,7 +3,7 @@ package web
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 
 	"connectrpc.com/connect"
 )
@@ -20,7 +20,7 @@ func hideInternalErrors() connect.UnaryInterceptorFunc {
 			if _, ok := errors.AsType[*connect.Error](err); ok {
 				return nil, err
 			}
-			log.Printf("%s: %v", req.Spec().Procedure, err)
+			slog.ErrorContext(ctx, "rpc failed", "procedure", req.Spec().Procedure, "err", err)
 			return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
 		}
 	}

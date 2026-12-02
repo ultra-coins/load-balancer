@@ -2,7 +2,7 @@ package auth
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"golang.org/x/oauth2"
@@ -80,7 +80,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("signing in: %w", err)
 	}
-	log.Printf("session signed in: user=%q ip=%q user_agent=%q", userID, cl.IP, cl.UserAgent)
+	slog.Info("session signed in", "user", userID, "ip", cl.IP, "user_agent", cl.UserAgent)
 	h.setCookie(w, value)
 
 	http.Redirect(w, r, "/", http.StatusSeeOther)
