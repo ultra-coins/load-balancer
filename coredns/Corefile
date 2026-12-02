@@ -1,0 +1,8 @@
+. {
+    errors
+    log
+    # lb.local and *.lb.local -> envoy (Docker DNS resolves the service name)
+    rewrite stop name regex ^(.*\.)?lb\.local\.$ envoy. answer auto
+    # 127.0.0.11 is Docker's embedded DNS: service names + upstream resolvers
+    forward . 127.0.0.11
+}
