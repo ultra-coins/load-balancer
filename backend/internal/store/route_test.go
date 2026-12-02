@@ -40,8 +40,8 @@ func TestCreateRouteOfAnotherUsersResources(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = repo.Create(owner, otherD.ID, g.ID)
-	assert.ErrorIs(t, err, route.ErrDomainNotFound)
+	assert.ErrorIs(t, err, route.ErrNotFound)
 
 	_, err = repo.Create(owner, d.ID, otherG.ID)
-	assert.ErrorIs(t, err, route.ErrGroupNotFound)
+	assert.ErrorIs(t, err, route.ErrNotFound)
 }

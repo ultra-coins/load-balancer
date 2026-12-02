@@ -32,8 +32,8 @@ type ID string
 
 // Group is a user's named set of targets.
 type Group struct {
-	ID     GroupID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	UserID user.ID `gorm:"type:uuid;not null;uniqueIndex:idx_target_groups_user_name"`
+	ID     GroupID `gorm:"type:uuid;primaryKey;default:gen_random_uuid();uniqueIndex:idx_target_groups_id_user"`
+	UserID user.ID `gorm:"type:uuid;not null;uniqueIndex:idx_target_groups_user_name;uniqueIndex:idx_target_groups_id_user"`
 	Name   string  `gorm:"not null;uniqueIndex:idx_target_groups_user_name"`
 
 	CreatedAt time.Time

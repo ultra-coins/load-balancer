@@ -33,7 +33,7 @@ func (s routeService) CreateRoute(ctx context.Context, req *connect.Request[admi
 
 	r, err := s.routes.Create(auth.FromContext(ctx).UserID, domain.ID(domainID.String()), target.GroupID(groupID.String()))
 	switch {
-	case errors.Is(err, route.ErrDomainNotFound), errors.Is(err, route.ErrGroupNotFound):
+	case errors.Is(err, route.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, route.ErrDuplicate):
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)

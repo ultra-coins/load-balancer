@@ -61,10 +61,11 @@ type Target struct {
 func (Target) TableName() string { return "targets" }
 
 // Route is route.Route with its foreign keys to domains and target groups.
+// They include the user, so that a route can only join what its user owns.
 type Route struct {
 	route.Route
-	Domain *domain.Domain `gorm:"foreignKey:DomainID;references:ID;constraint:OnDelete:CASCADE"`
-	Group  *target.Group  `gorm:"foreignKey:TargetGroupID;references:ID;constraint:OnDelete:CASCADE"`
+	Domain *domain.Domain `gorm:"foreignKey:DomainID,UserID;references:ID,UserID;constraint:OnDelete:CASCADE"`
+	Group  *target.Group  `gorm:"foreignKey:TargetGroupID,UserID;references:ID,UserID;constraint:OnDelete:CASCADE"`
 }
 
 func (Route) TableName() string { return "routes" }

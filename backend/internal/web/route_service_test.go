@@ -92,9 +92,8 @@ func TestCreateRoute(t *testing.T) {
 		err  error
 		code connect.Code
 	}{
-		"a missing domain is not found":       {route.ErrDomainNotFound, connect.CodeNotFound},
-		"a missing target group is not found": {route.ErrGroupNotFound, connect.CodeNotFound},
-		"a duplicate route is AlreadyExists":  {route.ErrDuplicate, connect.CodeAlreadyExists},
+		"a missing domain or target group is not found": {route.ErrNotFound, connect.CodeNotFound},
+		"a duplicate route is AlreadyExists":            {route.ErrDuplicate, connect.CodeAlreadyExists},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := routeService{routes: &fakeRoutes{err: tc.err}}.CreateRoute(ctx, req)
