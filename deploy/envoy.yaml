@@ -1,5 +1,6 @@
-# load-balancer のデータプレーン(xds から LDS/CDS を受ける)。envoy-gateway(uc-gateway)の背後に置き、
-# *.lb-stg.ultra-coins.net の通信を中継させる。
+# load-balancer のデータプレーン。envoy と、LDS/CDS を配る xds を、同じ Pod に入れる(xds はサイドカー)。
+# envoy-gateway(uc-gateway)の背後に置き、*.lb-stg.ultra-coins.net の通信を中継させる。
+# xds は、スナップショットをプロセス内に持ち、DB を poll する。envoy の台数を増やすと、xds も同じ台数になる(今は 1 台)
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -46,7 +47,7 @@ data:
               - lb_endpoints:
                   - endpoint:
                       address:
-                        socket_address: { address: load-balancer-xds, port_value: 18000 }
+                        socket_address: { address: 127.0.0.1, port_value: 18000 }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -64,10 +65,10 @@ spec:
         app: load-balancer-envoy
     spec:
       enableServiceLinks: false
+      imagePullSecrets:
+        - name: load-balancer-ghcr
       securityContext:
         runAsNonRoot: true
-        runAsUser: 101
-        runAsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -75,6 +76,8 @@ spec:
           image: docker.io/envoyproxy/envoy:v1.40.2
           args: ["-c", "/etc/envoy/envoy.yaml"]
           securityContext:
+            runAsUser: 101
+            runAsGroup: 101
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
@@ -84,10 +87,38 @@ spec:
             - name: config
               mountPath: /etc/envoy
               readOnly: true
+        - name: xds
+          image: ghcr.io/appare45/load-balancer-xds:latest
+          env:
+            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
+            - name: DB_DSN
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
+            # envoy の bootstrap(上の ConfigMap)の node.cluster と合わせること
+            - name: XDS_NODE_CLUSTER
+              value: load-balancer
+            # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。下の HTTPRoute の hostnames と合わせること
+            - name: XDS_HOST_SUFFIX
+              value: lb-stg.ultra-coins.net
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          # envoy から 127.0.0.1:18000 で繋ぐだけで、Service は作らない
+          ports:
+            - containerPort: 18000
+          volumeMounts:
+            - name: postgres-client
+              mountPath: /certs
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: load-balancer-envoy
+        - name: postgres-client
+          secret:
+            secretName: load-balancer-postgres-client
 ---
 apiVersion: v1
 kind: Service

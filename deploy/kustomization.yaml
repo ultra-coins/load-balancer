@@ -5,5 +5,4 @@ resources:
   - onepassworditem.yaml
   - postgres-client.yaml
   - admin.yaml
-  - xds.yaml
   - envoy.yaml
