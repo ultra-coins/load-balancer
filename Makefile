@@ -9,7 +9,7 @@ admin:
 	docker compose up -d admin
 
 # The Atlas env of admin/atlas.hcl: gorm on hosts with docker, devcontainer in
-# the devcontainer.
+# the devcontainer, ci in CI.
 ATLAS_ENV ?= gorm
 
 # Write a migration for the changes of the GORM models: make migrate-diff NAME=add_foo
