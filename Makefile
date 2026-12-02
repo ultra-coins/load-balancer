@@ -1,4 +1,4 @@
-.PHONY: admin xds proto proto-check test migrate-diff migrate-check migrate-listed hosts-add hosts-remove
+.PHONY: admin xds proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
 
 HOSTS_MARK = \# load-balancer
 
@@ -24,7 +24,7 @@ migrate-diff:
 
 # Fail if the GORM models have changes that no migration covers. The migration
 # that would cover them is left in backend/migrations.
-migrate-check: migrate-listed
+migrate-check:
 	@cd backend && atlas migrate diff migrate_check --env $(ATLAS_ENV) && \
 	if [ -n "$$(git status --porcelain -- migrations)" ]; then \
 		echo "migrations are behind the GORM models; run make migrate-diff NAME=<name> and commit the result" >&2; \
@@ -32,12 +32,6 @@ migrate-check: migrate-listed
 		git ls-files --others --exclude-standard -- migrations | xargs cat >&2; \
 		exit 1; \
 	fi
-
-# Fail if a migration is missing from the ConfigMap that is deployed.
-migrate-listed:
-	@cd backend/migrations && for f in *.sql; do \
-		grep -qxF "      - $$f" kustomization.yaml || { echo "add $$f to backend/migrations/kustomization.yaml" >&2; exit 1; }; \
-	done
 
 # Regenerate backend/gen from proto/.
 proto:

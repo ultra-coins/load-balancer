@@ -1,3 +1,7 @@
+# DB のマイグレーションを適用するイメージ。deploy/admin.yaml の initContainer が使う
+FROM docker.io/arigaio/atlas:1.4.2-community-alpine AS migrate
+COPY migrations /migrations
+
 FROM golang:1.27.4 AS base
 
 WORKDIR /app

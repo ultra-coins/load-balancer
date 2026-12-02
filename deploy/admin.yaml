@@ -30,12 +30,12 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
-      # backend/migrations を、admin の起動前に適用する(atlas migrate apply)。適用済みのものは飛ばす。
+      # backend/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。適用済みのものは飛ばす。
       # 失敗すると新しい Pod は起動せず、成功するまでやり直す(古い Pod は動き続ける)。
       # xds はこの順序の対象外なので、スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
-          image: docker.io/arigaio/atlas:1.4.2-community-alpine
+          image: ghcr.io/appare45/load-balancer-migrate:latest
           args:
             - migrate
             - apply
@@ -59,9 +59,6 @@ spec:
             limits:
               memory: 256Mi
           volumeMounts:
-            - name: migrations
-              mountPath: /migrations
-              readOnly: true
             - name: postgres-client
               mountPath: /certs
               readOnly: true
@@ -105,9 +102,6 @@ spec:
           secret:
             secretName: load-balancer-postgres-client
             defaultMode: 0640
-        - name: migrations
-          configMap:
-            name: load-balancer-migrations
         - name: tmp
           emptyDir: {}
 ---

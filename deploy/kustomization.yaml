@@ -4,7 +4,5 @@ kind: Kustomization
 resources:
   - onepassworditem.yaml
   - postgres-client.yaml
-  # DB のマイグレーションの ConfigMap。名前に内容のハッシュが付くので、マイグレーションを足すと admin が入れ替わる
-  - ../backend/migrations
   - admin.yaml
   - envoy.yaml
