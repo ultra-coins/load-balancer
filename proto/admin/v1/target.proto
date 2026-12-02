@@ -5,12 +5,14 @@ package admin.v1;
 option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
 
 message TargetAddress {
+  // ip is an IPv4 address in dotted-decimal form. IPv6 is not supported.
   string ip = 1;
   int32 port = 2;
 }
 
 message Target {
   string id = 1;
+  // ip is an IPv4 address in dotted-decimal form. IPv6 is not supported.
   string ip = 2;
   int32 port = 3;
 }

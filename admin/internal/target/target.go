@@ -61,16 +61,11 @@ func (t Target) Validate() error {
 	return nil
 }
 
-// Validate returns naming.ErrInvalid unless the group has a valid name.
-func (g Group) Validate() error {
-	return naming.Validate(g.Name)
-}
-
 // ValidateGroup checks what CreateGroup needs: a valid name and valid targets
-// that are all different. It returns the first error of Group.Validate,
+// that are all different. It returns the first error of naming.Validate,
 // Target.Validate or ErrDuplicateTarget.
 func ValidateGroup(name string, targets []Target) error {
-	if err := (Group{Name: name}).Validate(); err != nil {
+	if err := naming.Validate(name); err != nil {
 		return err
 	}
 	type address struct {
