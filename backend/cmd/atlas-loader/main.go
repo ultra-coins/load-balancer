@@ -14,6 +14,7 @@ import (
 	"ariga.io/atlas-provider-gorm/gormschema"
 
 	"github.com/appare45/load-balancer/internal/domain"
+	"github.com/appare45/load-balancer/internal/route"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/target"
 	"github.com/appare45/load-balancer/internal/user"
@@ -59,8 +60,18 @@ type Target struct {
 
 func (Target) TableName() string { return "targets" }
 
+// Route is route.Route with its foreign keys to domains and target groups.
+// They include the user, so that a route can only join what its user owns.
+type Route struct {
+	route.Route
+	Domain *domain.Domain `gorm:"foreignKey:DomainID,UserID;references:ID,UserID;constraint:OnDelete:CASCADE"`
+	Group  *target.Group  `gorm:"foreignKey:TargetGroupID,UserID;references:ID,UserID;constraint:OnDelete:CASCADE"`
+}
+
+func (Route) TableName() string { return "routes" }
+
 func main() {
-	stmts, err := gormschema.New("postgres").Load(&user.User{}, &Session{}, &PendingAuth{}, &Domain{}, &Group{}, &Target{})
+	stmts, err := gormschema.New("postgres").Load(&user.User{}, &Session{}, &PendingAuth{}, &Domain{}, &Group{}, &Target{}, &Route{})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to load gorm schema: %v\n", err)
 		os.Exit(1)

@@ -29,8 +29,8 @@ type ID string
 
 // Domain is the domain of a user.
 type Domain struct {
-	ID     ID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	UserID user.ID `gorm:"type:uuid;not null;index:idx_domains_user"`
+	ID     ID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid();uniqueIndex:idx_domains_id_user"`
+	UserID user.ID `gorm:"type:uuid;not null;index:idx_domains_user;uniqueIndex:idx_domains_id_user"`
 	Name   string  `gorm:"not null"`
 
 	CreatedAt time.Time

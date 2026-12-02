@@ -36,3 +36,8 @@ func (s *Store) Domains() *DomainStore {
 func (s *Store) Targets() *TargetStore {
 	return &TargetStore{db: s.db}
 }
+
+// Routes returns the store of routes.
+func (s *Store) Routes() *RouteStore {
+	return &RouteStore{db: s.db}
+}
