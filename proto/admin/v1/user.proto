@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  string id = 1;
+  string email = 2;
+}
+
+service UserService {
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+}

@@ -1,17 +1,16 @@
 package web
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
 
+	"connectrpc.com/connect"
+	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
 	"github.com/appare45/load-balancer/internal/auth"
 	"github.com/appare45/load-balancer/internal/client"
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/httpx"
-	"github.com/appare45/load-balancer/internal/user"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -29,7 +28,9 @@ func Run(c conf.Conf, a *auth.Handler) error {
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
-		r.Get("/me", httpx.Handle(me(a)))
+		opts := connect.WithInterceptors(hideInternalErrors())
+		path, h := adminv1connect.NewUserServiceHandler(userService{auth: a}, opts)
+		r.Mount(path, h)
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	log.Printf("Starting server on %s", addr)
@@ -37,21 +38,4 @@ func Run(c conf.Conf, a *auth.Handler) error {
 		return err
 	}
 	return nil
-}
-
-// me answers with the signed-in user.
-func me(a *auth.Handler) func(w http.ResponseWriter, r *http.Request) error {
-	return func(w http.ResponseWriter, r *http.Request) error {
-		u, err := a.User(r.Context())
-		if errors.Is(err, user.ErrNotFound) {
-			return httpx.Errorf(http.StatusUnauthorized, "not signed in")
-		}
-		if err != nil {
-			return fmt.Errorf("finding user: %w", err)
-		}
-		return json.NewEncoder(w).Encode(map[string]string{
-			"id":    u.ID,
-			"email": u.Email,
-		})
-	}
 }

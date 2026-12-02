@@ -40,6 +40,9 @@ jobs:
         env:
           ATLAS_ENV: ci
         run: make migrate-check
+      - name: Check generated code
+        working-directory: .
+        run: make proto-check
       - name: Migrate
         run: >-
           atlas migrate apply
