@@ -22,17 +22,9 @@ import (
 	"github.com/appare45/load-balancer/internal/conf"
 )
 
-// Run serves the snapshot to the envoy with c.NodeID on c.Port until ctx is
-// canceled or serving fails.
-func Run(ctx context.Context, c conf.XDSConf, snapshot *cache.Snapshot) error {
-	if err := snapshot.Consistent(); err != nil {
-		return fmt.Errorf("snapshot inconsistency: %w", err)
-	}
-	snapshotCache := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
-	if err := snapshotCache.SetSnapshot(ctx, c.NodeID, snapshot); err != nil {
-		return fmt.Errorf("set snapshot: %w", err)
-	}
-
+// Run serves the snapshots in snapshotCache on c.Port until ctx is canceled
+// or serving fails.
+func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache) error {
 	grpcServer := grpc.NewServer(
 		grpc.MaxConcurrentStreams(c.GRPC.MaxConcurrentStreams),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
