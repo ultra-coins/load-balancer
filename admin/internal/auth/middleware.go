@@ -12,7 +12,7 @@ import (
 
 // Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
-	UserID string
+	UserID user.ID
 }
 
 type sessionKey struct{}

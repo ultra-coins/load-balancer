@@ -14,7 +14,7 @@ type UserStore struct {
 	db *gorm.DB
 }
 
-func (r *UserStore) UpsertUser(issuer, subject, email string) (string, error) {
+func (r *UserStore) UpsertUser(issuer, subject, email string) (user.ID, error) {
 	u := user.User{Issuer: issuer, Subject: subject, Email: email}
 	res := r.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "issuer"}, {Name: "subject"}},
@@ -35,7 +35,7 @@ func (r *UserStore) UpsertUser(issuer, subject, email string) (string, error) {
 	return stored.ID, err
 }
 
-func (r *UserStore) FindUser(id string) (*user.User, error) {
+func (r *UserStore) FindUser(id user.ID) (*user.User, error) {
 	var u user.User
 	err := r.db.First(&u, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

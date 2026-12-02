@@ -50,7 +50,7 @@ func me(a *auth.Handler) func(w http.ResponseWriter, r *http.Request) error {
 			return fmt.Errorf("finding user: %w", err)
 		}
 		return json.NewEncoder(w).Encode(map[string]string{
-			"id":    u.ID,
+			"id":    string(u.ID),
 			"email": u.Email,
 		})
 	}

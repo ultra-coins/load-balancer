@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 // Manager implements session behaviour on top of a Repository. Cookie values
@@ -83,7 +84,7 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 
 // SignIn records the sign-in of the user under a new session ID and returns
 // the cookie value for it.
-func (m *Manager) SignIn(old *Session, userID string, c Client) (cookieValue string, err error) {
+func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue string, err error) {
 	value := randomString()
 	now := time.Now()
 	s := &Session{

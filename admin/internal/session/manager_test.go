@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/user"
 )
 
 const (
@@ -185,7 +186,7 @@ func TestSignIn(t *testing.T) {
 	assert.NotEqual(t, old.ID, stored.ID, "the id the browser held before signing in must not carry the user")
 	assert.Equal(t, hash(value), stored.ID, "the store has the hash of the cookie value")
 	assert.True(t, stored.SignedIn())
-	assert.Equal(t, "user-1", stored.UserID)
+	assert.Equal(t, user.ID("user-1"), stored.UserID)
 	assert.Equal(t, browser, stored.Client)
 	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }
