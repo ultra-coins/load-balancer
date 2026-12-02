@@ -1,5 +1,5 @@
-# Atlas のマイグレーションを ConfigMap にする。deploy/migrations の Job が取り込む。
-# make migrate-diff でマイグレーションを足したら、files にも足すこと(CI の make migrate-listed が確認する)。
+# Atlas のマイグレーションを ConfigMap にする。deploy の admin の initContainer が適用する。
+# make migrate-diff でマイグレーションを足したら、files にも足すこと(CI の make migrate-check が確認する)。
 # Atlas は *.sql と atlas.sum だけを読むので、このファイルがディレクトリにあってもよい
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
