@@ -11,6 +11,7 @@
 | `backend/internal/` | admin の実装（auth, session, store, web など） |
 | `backend/gen/` | `proto/` から生成したコード（`make proto`） |
 | `backend/migrations/` | Atlas のマイグレーション（`make migrate-diff`） |
+| `deploy/` | Kubernetesのマニフェスト |
 | `proto/` | Protocol Buffers 定義 |
 | `web/` | フロントエンド |
 | `envoy/` | envoy の bootstrap（xds に接続して設定を受け取る） |
