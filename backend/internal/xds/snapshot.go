@@ -7,6 +7,7 @@ import (
 	"github.com/envoyproxy/go-control-plane/pkg/resource/v3"
 
 	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/snapshot"
 )
 
 // The example upstream every request is proxied to.
@@ -21,7 +22,7 @@ func GenerateSnapshot(c conf.XDSConf) *cache.Snapshot {
 		map[resource.Type][]types.Resource{
 			resource.ClusterType:  {makeCluster(c)},
 			resource.RouteType:    {makeRoute(c)},
-			resource.ListenerType: {makeHTTPListener(c)},
+			resource.ListenerType: {snapshot.HTTPListener(c)},
 		},
 	)
 	return snap

@@ -40,6 +40,18 @@ type Route struct {
 
 func (Route) TableName() string { return "routes" }
 
+// Destination is a target group with its targets, which a Site sends traffic to.
+type Destination struct {
+	Group   target.Group
+	Targets []target.Target
+}
+
+// Site is a domain with the destinations of its routes.
+type Site struct {
+	Domain       domain.Domain
+	Destinations []Destination
+}
+
 // Repository stores routes.
 type Repository interface {
 	// Create stores a route from the domain to the target group, both of which
@@ -47,4 +59,11 @@ type Repository interface {
 	// ErrNotFound if the user does not own them, and ErrDuplicate if the route
 	// exists.
 	Create(userID user.ID, domainID domain.ID, groupID target.GroupID) (*Route, error)
+}
+
+// SiteReader reads the routes as the sites they serve.
+type SiteReader interface {
+	// ListSites returns every domain that has a route, with the target groups
+	// and targets its routes point to.
+	ListSites() ([]Site, error)
 }
