@@ -1,0 +1,46 @@
+// Package domain holds the domain of a user, which is named after the user.
+// Storage is behind Repository.
+package domain
+
+import (
+	"errors"
+	"regexp"
+	"time"
+
+	"github.com/appare45/load-balancer/internal/user"
+)
+
+// ErrInvalidName is returned for a name that is not 1-32 lowercase letters,
+// digits and hyphens, or that starts or ends with a hyphen.
+var ErrInvalidName = errors.New("invalid domain name")
+
+var validName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
+
+// ID identifies a Domain.
+type ID string
+
+// Domain is the domain of a user.
+type Domain struct {
+	ID     ID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID user.ID `gorm:"type:uuid;not null;index:idx_domains_user"`
+	Name   string  `gorm:"not null"`
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// ValidateName returns ErrInvalidName unless name can be part of a host name.
+func ValidateName(name string) error {
+	if !validName.MatchString(name) {
+		return ErrInvalidName
+	}
+	return nil
+}
+
+// Repository stores domains.
+type Repository interface {
+	// Create stores a domain of the user and returns it as stored. The name
+	// must have passed ValidateName. It returns user.ErrNotFound if the user
+	// does not exist.
+	Create(userID user.ID, name string) (*Domain, error)
+}

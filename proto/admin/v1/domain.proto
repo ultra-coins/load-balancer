@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+
+message Domain {
+  string id = 1;
+  string name = 2;
+}
+
+message CreateDomainRequest {
+  // name is lowercase letters, digits and hyphens, not starting or ending with
+  // a hyphen, 1-32 characters.
+  string name = 1;
+}
+
+message CreateDomainResponse {
+  Domain domain = 1;
+}
+
+service DomainService {
+  // CreateDomain creates a domain of the signed-in user.
+  rpc CreateDomain(CreateDomainRequest) returns (CreateDomainResponse);
+}
