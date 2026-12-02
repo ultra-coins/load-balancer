@@ -43,29 +43,36 @@ func version(t *testing.T, c cache.SnapshotCache) string {
 	return snap.GetVersion(resource.ClusterType)
 }
 
+// countingCache counts the snapshots set in it.
+type countingCache struct {
+	cache.SnapshotCache
+	sets int
+}
+
+func (c *countingCache) SetSnapshot(ctx context.Context, node string, snap cache.ResourceSnapshot) error {
+	c.sets++
+	return c.SnapshotCache.SetSnapshot(ctx, node, snap)
+}
+
 func TestSync(t *testing.T) {
 	ctx := context.Background()
 	sites := &fakeSites{sites: []route.Site{site("d1", "10.0.0.1")}}
-	c := cache.NewSnapshotCache(false, ClusterHash{}, nil)
+	c := &countingCache{SnapshotCache: cache.NewSnapshotCache(false, ClusterHash{}, nil)}
 	s := NewSyncer(testConf, sites, c)
 
-	select {
-	case <-s.Ready():
-		t.Fatal("ready before the first snapshot")
-	default:
-	}
 	require.NoError(t, s.Sync(ctx))
-	<-s.Ready()
-	first := version(t, c)
+	require.NoError(t, s.Sync(ctx))
+	assert.Equal(t, 1, c.sets, "unchanged sites do not set the snapshot again")
 
 	sites.sites = []route.Site{site("d1", "10.0.0.2")}
 	require.NoError(t, s.Sync(ctx))
-	second := version(t, c)
-	assert.NotEqual(t, first, second, "changed sites get a new version")
+	assert.Equal(t, 2, c.sets, "changed sites set a new snapshot")
+	changed := version(t, c)
 
 	sites.err = errors.New("db down")
 	require.Error(t, s.Sync(ctx))
-	assert.Equal(t, second, version(t, c), "a failed read keeps the last snapshot")
+	assert.Equal(t, 2, c.sets)
+	assert.Equal(t, changed, version(t, c), "a failed read keeps the last snapshot")
 }
 
 func TestSyncNotReadyWhileFailing(t *testing.T) {

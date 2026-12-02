@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -14,7 +15,10 @@ import (
 
 // HTTPListener returns the listener that serves the routes of c.RouteName.
 func HTTPListener(c conf.XDSConf) *listener.Listener {
-	routerConfig, _ := anypb.New(&router.Router{})
+	routerConfig, err := marshalAny(&router.Router{})
+	if err != nil {
+		panic(err)
+	}
 	manager := &hcm.HttpConnectionManager{
 		CodecType:  hcm.HttpConnectionManager_AUTO,
 		StatPrefix: "http",
@@ -29,7 +33,7 @@ func HTTPListener(c conf.XDSConf) *listener.Listener {
 			ConfigType: &hcm.HttpFilter_TypedConfig{TypedConfig: routerConfig},
 		}},
 	}
-	pbst, err := anypb.New(manager)
+	pbst, err := marshalAny(manager)
 	if err != nil {
 		panic(err)
 	}
@@ -74,4 +78,14 @@ func makeConfigSource() *core.ConfigSource {
 		},
 	}
 	return source
+}
+
+// marshalAny packs m deterministically, so that equal messages give equal
+// bytes, which the snapshot version is a hash of.
+func marshalAny(m proto.Message) (*anypb.Any, error) {
+	a := &anypb.Any{}
+	if err := anypb.MarshalFrom(a, m, proto.MarshalOptions{Deterministic: true}); err != nil {
+		return nil, err
+	}
+	return a, nil
 }
