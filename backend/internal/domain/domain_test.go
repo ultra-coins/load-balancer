@@ -17,3 +17,8 @@ func TestValidateName(t *testing.T) {
 		assert.ErrorIs(t, ValidateName(n), ErrInvalidName, n)
 	}
 }
+
+func TestDomainHost(t *testing.T) {
+	d := Domain{ID: "d1", Name: "web"}
+	assert.Equal(t, "web-d1.lb.local", d.Host("lb.local"))
+}

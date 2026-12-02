@@ -47,10 +47,10 @@ type Rejection struct {
 func Validate(hostSuffix string, sites []routemodel.Site) (valid []routemodel.Site, rejected []Rejection) {
 	sitesOfHost := make(map[string]int, len(sites))
 	for _, s := range sites {
-		sitesOfHost[Host(hostSuffix, s)]++
+		sitesOfHost[s.Domain.Host(hostSuffix)]++
 	}
 	for _, s := range sites {
-		host := Host(hostSuffix, s)
+		host := s.Domain.Host(hostSuffix)
 		switch {
 		case s.Destination.Group.UserID != s.Domain.UserID:
 			rejected = append(rejected, Rejection{s, fmt.Errorf("domain %s, target group %s: %w", s.Domain.ID, s.Destination.Group.ID, ErrCrossOwner)})
@@ -129,11 +129,6 @@ func setContentVersion(snap *cache.Snapshot) error {
 	return nil
 }
 
-// Host returns the host name the site's domain is served on under hostSuffix.
-func Host(hostSuffix string, s routemodel.Site) string {
-	return fmt.Sprintf("%s-%s.%s", s.Domain.Name, s.Domain.ID, hostSuffix)
-}
-
 func clusterName(d routemodel.Destination) string {
 	return string(d.Group.ID)
 }
@@ -172,7 +167,7 @@ func makeGroupCluster(name string, d routemodel.Destination) *cluster.Cluster {
 func makeVirtualHost(hostSuffix string, s routemodel.Site) *route.VirtualHost {
 	return &route.VirtualHost{
 		Name:    string(s.Domain.ID),
-		Domains: []string{Host(hostSuffix, s)},
+		Domains: []string{s.Domain.Host(hostSuffix)},
 		Routes: []*route.Route{{
 			Match: &route.RouteMatch{PathSpecifier: &route.RouteMatch_Prefix{Prefix: "/"}},
 			Action: &route.Route_Route{Route: &route.RouteAction{
