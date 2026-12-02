@@ -55,13 +55,32 @@ func TestCreateTargetGroup(t *testing.T) {
 		assert.Equal(t, int32(8080), res.Msg.TargetGroup.Targets[0].Port)
 	})
 
+	t.Run("stores the name without the whitespace around it", func(t *testing.T) {
+		repo := &fakeTargets{}
+		padded := connect.NewRequest(&adminv1.CreateTargetGroupRequest{Name: "  web "})
+
+		_, err := targetService{targets: repo}.CreateTargetGroup(ctx, padded)
+
+		require.NoError(t, err)
+		assert.Equal(t, "web", repo.name)
+	})
+
+	t.Run("a request that does not validate is invalid argument and is not stored", func(t *testing.T) {
+		repo := &fakeTargets{}
+		bad := connect.NewRequest(&adminv1.CreateTargetGroupRequest{Name: "  "})
+
+		_, err := targetService{targets: repo}.CreateTargetGroup(ctx, bad)
+
+		assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+		assert.Empty(t, repo.name, "the repository is not called")
+	})
+
 	for name, tt := range map[string]struct {
 		err  error
 		code connect.Code
 	}{
-		"an invalid name is invalid argument":    {target.ErrInvalidName, connect.CodeInvalidArgument},
-		"an invalid address is invalid argument": {target.ErrInvalidAddress, connect.CodeInvalidArgument},
-		"a name already used is already exists":  {target.ErrDuplicateName, connect.CodeAlreadyExists},
+		"a name already used is already exists":           {target.ErrDuplicateName, connect.CodeAlreadyExists},
+		"a user that no longer exists is unauthenticated": {user.ErrNotFound, connect.CodeUnauthenticated},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := targetService{targets: &fakeTargets{err: tt.err}}.CreateTargetGroup(ctx, req)

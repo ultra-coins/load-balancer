@@ -15,9 +15,9 @@ CREATE TABLE "targets" (
   "id" uuid NOT NULL DEFAULT gen_random_uuid(),
   "target_group_id" uuid NOT NULL,
   "ip" inet NOT NULL,
-  "port" bigint NOT NULL,
+  "port" integer NOT NULL,
   PRIMARY KEY ("id"),
   CONSTRAINT "fk_targets_group" FOREIGN KEY ("target_group_id") REFERENCES "target_groups" ("id") ON UPDATE NO ACTION ON DELETE CASCADE
 );
--- Create index "idx_targets_target_group_id" to table: "targets"
-CREATE INDEX "idx_targets_target_group_id" ON "targets" ("target_group_id");
+-- Create index "idx_targets_group_address" to table: "targets"
+CREATE UNIQUE INDEX "idx_targets_group_address" ON "targets" ("target_group_id", "ip", "port");

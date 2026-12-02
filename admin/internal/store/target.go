@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"slices"
 
 	"gorm.io/gorm"
 
@@ -16,31 +17,32 @@ type TargetStore struct {
 
 func (r *TargetStore) CreateGroup(userID user.ID, name string, targets []target.Target) (*target.Group, []target.Target, error) {
 	g := target.Group{UserID: userID, Name: name}
-	if err := g.Validate(); err != nil {
-		return nil, nil, err
-	}
-	for _, t := range targets {
-		if err := t.Validate(); err != nil {
-			return nil, nil, err
-		}
-	}
+	created := slices.Clone(targets)
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&g).Error; err != nil {
-			return err
+			return groupErr(err)
 		}
-		if len(targets) == 0 {
+		if len(created) == 0 {
 			return nil
 		}
-		for i := range targets {
-			targets[i].TargetGroupID = g.ID
+		for i := range created {
+			created[i].TargetGroupID = g.ID
 		}
-		return tx.Create(&targets).Error
+		return tx.Create(&created).Error
 	})
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, nil, target.ErrDuplicateName
-	}
 	if err != nil {
 		return nil, nil, err
 	}
-	return &g, targets, nil
+	return &g, created, nil
+}
+
+// groupErr translates what storing a group can fail with.
+func groupErr(err error) error {
+	switch {
+	case errors.Is(err, gorm.ErrDuplicatedKey):
+		return target.ErrDuplicateName
+	case errors.Is(err, gorm.ErrForeignKeyViolated):
+		return user.ErrNotFound
+	}
+	return err
 }
