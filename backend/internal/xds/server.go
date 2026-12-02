@@ -61,7 +61,6 @@ func Run(ctx context.Context, c conf.XDSConf, snapshot *cache.Snapshot) error {
 func register(grpcServer *grpc.Server, srv server.Server) {
 	discoverygrpc.RegisterAggregatedDiscoveryServiceServer(grpcServer, srv)
 	endpointservice.RegisterEndpointDiscoveryServiceServer(grpcServer, srv)
-	endpointservice.RegisterLocalityEndpointDiscoveryServiceServer(grpcServer, srv)
 	clusterservice.RegisterClusterDiscoveryServiceServer(grpcServer, srv)
 	routeservice.RegisterRouteDiscoveryServiceServer(grpcServer, srv)
 	listenerservice.RegisterListenerDiscoveryServiceServer(grpcServer, srv)
