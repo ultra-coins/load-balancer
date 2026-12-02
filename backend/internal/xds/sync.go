@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/envoyproxy/go-control-plane/pkg/cache/v3"
@@ -22,12 +23,17 @@ type Syncer struct {
 	cache cache.SnapshotCache
 
 	version string
+	ready   chan struct{}
+	once    sync.Once
 }
 
 // NewSyncer returns a Syncer that reads sites and sets snapshots in snapshotCache.
 func NewSyncer(c conf.XDSConf, sites route.SiteReader, snapshotCache cache.SnapshotCache) *Syncer {
-	return &Syncer{conf: c, sites: sites, cache: snapshotCache}
+	return &Syncer{conf: c, sites: sites, cache: snapshotCache, ready: make(chan struct{})}
 }
+
+// Ready is closed once the first snapshot is set.
+func (s *Syncer) Ready() <-chan struct{} { return s.ready }
 
 // Run syncs every c.PollInterval until ctx is canceled. A sync that takes
 // longer than c.PollInterval is abandoned.
@@ -70,6 +76,7 @@ func (s *Syncer) Sync(ctx context.Context) error {
 		return fmt.Errorf("set snapshot: %w", err)
 	}
 	s.version = version
+	s.once.Do(func() { close(s.ready) })
 
 	for _, r := range rejected {
 		slog.Warn("site left out of snapshot", "err", r.Err)

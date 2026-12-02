@@ -43,8 +43,9 @@ func run() error {
 	defer stop()
 
 	snapshotCache := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
-	go xds.NewSyncer(*c, st.Routes(), snapshotCache).Run(ctx)
+	syncer := xds.NewSyncer(*c, st.Routes(), snapshotCache)
+	go syncer.Run(ctx)
 
 	slog.Info("xds started", "port", c.Port, "nodeID", c.NodeID)
-	return xds.Run(ctx, *c, snapshotCache)
+	return xds.Run(ctx, *c, snapshotCache, syncer.Ready())
 }

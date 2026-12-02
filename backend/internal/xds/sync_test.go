@@ -49,7 +49,13 @@ func TestSync(t *testing.T) {
 	c := cache.NewSnapshotCache(false, cache.IDHash{}, nil)
 	s := NewSyncer(testConf, sites, c)
 
+	select {
+	case <-s.Ready():
+		t.Fatal("ready before the first snapshot")
+	default:
+	}
 	require.NoError(t, s.Sync(ctx))
+	<-s.Ready()
 	first := version(t, c)
 
 	sites.sites = []route.Site{site("d1", "10.0.0.2")}
@@ -60,4 +66,15 @@ func TestSync(t *testing.T) {
 	sites.err = errors.New("db down")
 	require.Error(t, s.Sync(ctx))
 	assert.Equal(t, second, version(t, c), "a failed read keeps the last snapshot")
+}
+
+func TestSyncNotReadyWhileFailing(t *testing.T) {
+	s := NewSyncer(testConf, &fakeSites{err: errors.New("db down")}, cache.NewSnapshotCache(false, cache.IDHash{}, nil))
+
+	require.Error(t, s.Sync(context.Background()))
+	select {
+	case <-s.Ready():
+		t.Fatal("ready without a snapshot")
+	default:
+	}
 }
