@@ -101,7 +101,7 @@ spec:
         - name: xds
           image: ghcr.io/appare45/load-balancer-xds:latest
           env:
-            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
+            # クライアント証明書(migrations/postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
               value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
             # envoy の bootstrap(上の ConfigMap)の node.cluster と合わせること

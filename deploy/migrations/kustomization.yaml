@@ -1,0 +1,9 @@
+# DB のマイグレーション。infra の Flux Kustomization load-balancer-migrations が、アプリ(../)より先に適用し、
+# Job が完了するまでアプリの適用を待たせる
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres-client.yaml
+  - job.yaml
+  # ConfigMap の名前には内容のハッシュが付き、Job の参照にも反映される
+  - ../../backend/migrations
