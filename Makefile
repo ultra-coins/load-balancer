@@ -1,4 +1,4 @@
-.PHONY: admin test migrate-diff hosts-add hosts-remove
+.PHONY: admin test migrate-diff migrate-check hosts-add hosts-remove
 
 HOSTS_MARK = \# load-balancer
 
@@ -8,9 +8,24 @@ admin:
 	docker compose down admin
 	docker compose up -d admin
 
+# The Atlas env of admin/atlas.hcl: gorm on hosts with docker, devcontainer in
+# the devcontainer.
+ATLAS_ENV ?= gorm
+
 # Write a migration for the changes of the GORM models: make migrate-diff NAME=add_foo
 migrate-diff:
-	cd admin && atlas migrate diff $(NAME) --env gorm
+	cd admin && atlas migrate diff $(NAME) --env $(ATLAS_ENV)
+
+# Fail if the GORM models have changes that no migration covers. The migration
+# that would cover them is left in admin/migrations.
+migrate-check:
+	@cd admin && atlas migrate diff migrate_check --env $(ATLAS_ENV) && \
+	if [ -n "$$(git status --porcelain -- migrations)" ]; then \
+		echo "migrations are behind the GORM models; run make migrate-diff NAME=<name> and commit the result" >&2; \
+		git status --porcelain -- migrations >&2; \
+		git ls-files --others --exclude-standard -- migrations | xargs cat >&2; \
+		exit 1; \
+	fi
 
 # Run the admin tests. The ones that use postgres need TEST_DB_DSN; without it
 # they are skipped, and this says so. Apply the migrations to that database
