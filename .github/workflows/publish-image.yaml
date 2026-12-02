@@ -15,7 +15,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        target: [admin, xds]
+        target: [admin, xds, migrate]
     steps:
       - uses: actions/checkout@v7
         with:
