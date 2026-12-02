@@ -32,6 +32,15 @@ jobs:
         with:
           go-version-file: admin/go.mod
           cache-dependency-path: admin/go.sum
+      - uses: ariga/setup-atlas@v0
+      - name: Check migrations
+        working-directory: .
+        run: make migrate-check
+      - name: Migrate
+        run: >-
+          atlas migrate apply
+          --dir file://migrations
+          --url "postgres://admin:password@localhost:5432/test?sslmode=disable"
       - name: Build
         run: go build ./...
       - name: Test
