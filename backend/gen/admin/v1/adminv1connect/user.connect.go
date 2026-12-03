@@ -5,104 +5,92 @@
 package adminv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/appare45/load-balancer/gen/admin/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// UserServiceName is the fully-qualified name of the UserService service.
 	UserServiceName = "admin.v1.UserService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// UserServiceGetMeProcedure is the fully-qualified name of the UserService's GetMe RPC.
+	// UserServiceGetMeProcedure is the procedure name of the UserService's GetMe RPC.
 	UserServiceGetMeProcedure = "/admin.v1.UserService/GetMe"
+)
+
+var (
+	userServiceGetMeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_admin_v1_user_proto.Services().ByName("UserService").Methods().ByName("GetMe"),
+			Procedure:  UserServiceGetMeProcedure,
+		}
+	})
 )
 
 // UserServiceClient is a client for the admin.v1.UserService service.
 type UserServiceClient interface {
-	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
+	GetMe(context.Context, *v1.GetMeRequest) (*v1.GetMeResponse, error)
 }
 
-// NewUserServiceClient constructs a client for the admin.v1.UserService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) UserServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	userServiceMethods := v1.File_admin_v1_user_proto.Services().ByName("UserService").Methods()
-	return &userServiceClient{
-		getMe: connect.NewClient[v1.GetMeRequest, v1.GetMeResponse](
-			httpClient,
-			baseURL+UserServiceGetMeProcedure,
-			connect.WithSchema(userServiceMethods.ByName("GetMe")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// userServiceClient implements UserServiceClient.
-type userServiceClient struct {
-	getMe *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-}
-
-// GetMe calls admin.v1.UserService.GetMe.
-func (c *userServiceClient) GetMe(ctx context.Context, req *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
-	return c.getMe.CallUnary(ctx, req)
+// NewUserServiceClient constructs a client for the admin.v1.UserService service. Multiple service
+// clients may share a single connect.Client.
+func NewUserServiceClient(client *connect.Client) UserServiceClient {
+	return &userServiceClient{client: client}
 }
 
 // UserServiceHandler is an implementation of the admin.v1.UserService service.
 type UserServiceHandler interface {
-	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
+	GetMe(context.Context, *v1.GetMeRequest) (*v1.GetMeResponse, error)
 }
 
-// NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
-// on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	userServiceMethods := v1.File_admin_v1_user_proto.Services().ByName("UserService").Methods()
-	userServiceGetMeHandler := connect.NewUnaryHandler(
-		UserServiceGetMeProcedure,
-		svc.GetMe,
-		connect.WithSchema(userServiceMethods.ByName("GetMe")),
-		connect.WithHandlerOptions(opts...),
+// RegisterUserServiceHandler registers svc as the admin.v1.UserService implementation on server.
+func RegisterUserServiceHandler(server *connect.Server, svc UserServiceHandler) {
+	adapter := userServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: userServiceGetMeSpec(), Handler: adapter.getMe},
 	)
-	return "/admin.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case UserServiceGetMeProcedure:
-			userServiceGetMeHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedUserServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedUserServiceHandler struct{}
 
-func (UnimplementedUserServiceHandler) GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.UserService.GetMe is not implemented"))
+func (UnimplementedUserServiceHandler) GetMe(context.Context, *v1.GetMeRequest) (*v1.GetMeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "admin.v1.UserService.GetMe is not implemented")
+}
+
+type userServiceClient struct {
+	client *connect.Client
+}
+
+func (c *userServiceClient) GetMe(ctx context.Context, req *v1.GetMeRequest) (*v1.GetMeResponse, error) {
+	var res v1.GetMeResponse
+	if err := c.client.CallUnary(ctx, userServiceGetMeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type userServiceHandler struct{ svc UserServiceHandler }
+
+func (h userServiceHandler) getMe(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetMeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMe(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

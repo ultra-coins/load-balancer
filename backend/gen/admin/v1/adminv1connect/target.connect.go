@@ -5,109 +5,98 @@
 package adminv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/appare45/load-balancer/gen/admin/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// TargetServiceName is the fully-qualified name of the TargetService service.
 	TargetServiceName = "admin.v1.TargetService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// TargetServiceCreateTargetGroupProcedure is the fully-qualified name of the TargetService's
+	// TargetServiceCreateTargetGroupProcedure is the procedure name of the TargetService's
 	// CreateTargetGroup RPC.
 	TargetServiceCreateTargetGroupProcedure = "/admin.v1.TargetService/CreateTargetGroup"
+)
+
+var (
+	targetServiceCreateTargetGroupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_admin_v1_target_proto.Services().ByName("TargetService").Methods().ByName("CreateTargetGroup"),
+			Procedure:  TargetServiceCreateTargetGroupProcedure,
+		}
+	})
 )
 
 // TargetServiceClient is a client for the admin.v1.TargetService service.
 type TargetServiceClient interface {
 	// CreateTargetGroup creates a target group of the signed-in user together
 	// with its targets.
-	CreateTargetGroup(context.Context, *connect.Request[v1.CreateTargetGroupRequest]) (*connect.Response[v1.CreateTargetGroupResponse], error)
+	CreateTargetGroup(context.Context, *v1.CreateTargetGroupRequest) (*v1.CreateTargetGroupResponse, error)
 }
 
-// NewTargetServiceClient constructs a client for the admin.v1.TargetService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewTargetServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) TargetServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	targetServiceMethods := v1.File_admin_v1_target_proto.Services().ByName("TargetService").Methods()
-	return &targetServiceClient{
-		createTargetGroup: connect.NewClient[v1.CreateTargetGroupRequest, v1.CreateTargetGroupResponse](
-			httpClient,
-			baseURL+TargetServiceCreateTargetGroupProcedure,
-			connect.WithSchema(targetServiceMethods.ByName("CreateTargetGroup")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// targetServiceClient implements TargetServiceClient.
-type targetServiceClient struct {
-	createTargetGroup *connect.Client[v1.CreateTargetGroupRequest, v1.CreateTargetGroupResponse]
-}
-
-// CreateTargetGroup calls admin.v1.TargetService.CreateTargetGroup.
-func (c *targetServiceClient) CreateTargetGroup(ctx context.Context, req *connect.Request[v1.CreateTargetGroupRequest]) (*connect.Response[v1.CreateTargetGroupResponse], error) {
-	return c.createTargetGroup.CallUnary(ctx, req)
+// NewTargetServiceClient constructs a client for the admin.v1.TargetService service. Multiple
+// service clients may share a single connect.Client.
+func NewTargetServiceClient(client *connect.Client) TargetServiceClient {
+	return &targetServiceClient{client: client}
 }
 
 // TargetServiceHandler is an implementation of the admin.v1.TargetService service.
 type TargetServiceHandler interface {
 	// CreateTargetGroup creates a target group of the signed-in user together
 	// with its targets.
-	CreateTargetGroup(context.Context, *connect.Request[v1.CreateTargetGroupRequest]) (*connect.Response[v1.CreateTargetGroupResponse], error)
+	CreateTargetGroup(context.Context, *v1.CreateTargetGroupRequest) (*v1.CreateTargetGroupResponse, error)
 }
 
-// NewTargetServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewTargetServiceHandler(svc TargetServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	targetServiceMethods := v1.File_admin_v1_target_proto.Services().ByName("TargetService").Methods()
-	targetServiceCreateTargetGroupHandler := connect.NewUnaryHandler(
-		TargetServiceCreateTargetGroupProcedure,
-		svc.CreateTargetGroup,
-		connect.WithSchema(targetServiceMethods.ByName("CreateTargetGroup")),
-		connect.WithHandlerOptions(opts...),
+// RegisterTargetServiceHandler registers svc as the admin.v1.TargetService implementation on
+// server.
+func RegisterTargetServiceHandler(server *connect.Server, svc TargetServiceHandler) {
+	adapter := targetServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: targetServiceCreateTargetGroupSpec(), Handler: adapter.createTargetGroup},
 	)
-	return "/admin.v1.TargetService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case TargetServiceCreateTargetGroupProcedure:
-			targetServiceCreateTargetGroupHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedTargetServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedTargetServiceHandler struct{}
 
-func (UnimplementedTargetServiceHandler) CreateTargetGroup(context.Context, *connect.Request[v1.CreateTargetGroupRequest]) (*connect.Response[v1.CreateTargetGroupResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.TargetService.CreateTargetGroup is not implemented"))
+func (UnimplementedTargetServiceHandler) CreateTargetGroup(context.Context, *v1.CreateTargetGroupRequest) (*v1.CreateTargetGroupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "admin.v1.TargetService.CreateTargetGroup is not implemented")
+}
+
+type targetServiceClient struct {
+	client *connect.Client
+}
+
+func (c *targetServiceClient) CreateTargetGroup(ctx context.Context, req *v1.CreateTargetGroupRequest) (*v1.CreateTargetGroupResponse, error) {
+	var res v1.CreateTargetGroupResponse
+	if err := c.client.CallUnary(ctx, targetServiceCreateTargetGroupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type targetServiceHandler struct{ svc TargetServiceHandler }
+
+func (h targetServiceHandler) createTargetGroup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateTargetGroupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateTargetGroup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

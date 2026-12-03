@@ -5,109 +5,96 @@
 package adminv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/appare45/load-balancer/gen/admin/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// RouteServiceName is the fully-qualified name of the RouteService service.
 	RouteServiceName = "admin.v1.RouteService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// RouteServiceCreateRouteProcedure is the fully-qualified name of the RouteService's CreateRoute
-	// RPC.
+	// RouteServiceCreateRouteProcedure is the procedure name of the RouteService's CreateRoute RPC.
 	RouteServiceCreateRouteProcedure = "/admin.v1.RouteService/CreateRoute"
+)
+
+var (
+	routeServiceCreateRouteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_admin_v1_route_proto.Services().ByName("RouteService").Methods().ByName("CreateRoute"),
+			Procedure:  RouteServiceCreateRouteProcedure,
+		}
+	})
 )
 
 // RouteServiceClient is a client for the admin.v1.RouteService service.
 type RouteServiceClient interface {
 	// CreateRoute connects a domain of the signed-in user to a target group of
 	// the same user.
-	CreateRoute(context.Context, *connect.Request[v1.CreateRouteRequest]) (*connect.Response[v1.CreateRouteResponse], error)
+	CreateRoute(context.Context, *v1.CreateRouteRequest) (*v1.CreateRouteResponse, error)
 }
 
-// NewRouteServiceClient constructs a client for the admin.v1.RouteService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewRouteServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) RouteServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	routeServiceMethods := v1.File_admin_v1_route_proto.Services().ByName("RouteService").Methods()
-	return &routeServiceClient{
-		createRoute: connect.NewClient[v1.CreateRouteRequest, v1.CreateRouteResponse](
-			httpClient,
-			baseURL+RouteServiceCreateRouteProcedure,
-			connect.WithSchema(routeServiceMethods.ByName("CreateRoute")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// routeServiceClient implements RouteServiceClient.
-type routeServiceClient struct {
-	createRoute *connect.Client[v1.CreateRouteRequest, v1.CreateRouteResponse]
-}
-
-// CreateRoute calls admin.v1.RouteService.CreateRoute.
-func (c *routeServiceClient) CreateRoute(ctx context.Context, req *connect.Request[v1.CreateRouteRequest]) (*connect.Response[v1.CreateRouteResponse], error) {
-	return c.createRoute.CallUnary(ctx, req)
+// NewRouteServiceClient constructs a client for the admin.v1.RouteService service. Multiple service
+// clients may share a single connect.Client.
+func NewRouteServiceClient(client *connect.Client) RouteServiceClient {
+	return &routeServiceClient{client: client}
 }
 
 // RouteServiceHandler is an implementation of the admin.v1.RouteService service.
 type RouteServiceHandler interface {
 	// CreateRoute connects a domain of the signed-in user to a target group of
 	// the same user.
-	CreateRoute(context.Context, *connect.Request[v1.CreateRouteRequest]) (*connect.Response[v1.CreateRouteResponse], error)
+	CreateRoute(context.Context, *v1.CreateRouteRequest) (*v1.CreateRouteResponse, error)
 }
 
-// NewRouteServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewRouteServiceHandler(svc RouteServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	routeServiceMethods := v1.File_admin_v1_route_proto.Services().ByName("RouteService").Methods()
-	routeServiceCreateRouteHandler := connect.NewUnaryHandler(
-		RouteServiceCreateRouteProcedure,
-		svc.CreateRoute,
-		connect.WithSchema(routeServiceMethods.ByName("CreateRoute")),
-		connect.WithHandlerOptions(opts...),
+// RegisterRouteServiceHandler registers svc as the admin.v1.RouteService implementation on server.
+func RegisterRouteServiceHandler(server *connect.Server, svc RouteServiceHandler) {
+	adapter := routeServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: routeServiceCreateRouteSpec(), Handler: adapter.createRoute},
 	)
-	return "/admin.v1.RouteService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case RouteServiceCreateRouteProcedure:
-			routeServiceCreateRouteHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedRouteServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedRouteServiceHandler struct{}
 
-func (UnimplementedRouteServiceHandler) CreateRoute(context.Context, *connect.Request[v1.CreateRouteRequest]) (*connect.Response[v1.CreateRouteResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.RouteService.CreateRoute is not implemented"))
+func (UnimplementedRouteServiceHandler) CreateRoute(context.Context, *v1.CreateRouteRequest) (*v1.CreateRouteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "admin.v1.RouteService.CreateRoute is not implemented")
+}
+
+type routeServiceClient struct {
+	client *connect.Client
+}
+
+func (c *routeServiceClient) CreateRoute(ctx context.Context, req *v1.CreateRouteRequest) (*v1.CreateRouteResponse, error) {
+	var res v1.CreateRouteResponse
+	if err := c.client.CallUnary(ctx, routeServiceCreateRouteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type routeServiceHandler struct{ svc RouteServiceHandler }
+
+func (h routeServiceHandler) createRoute(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateRouteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateRoute(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

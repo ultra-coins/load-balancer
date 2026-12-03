@@ -5,7 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
 	"github.com/appare45/load-balancer/internal/auth"
 	"github.com/appare45/load-balancer/internal/client"
@@ -31,15 +32,12 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
-		opts := connect.WithInterceptors(hideInternalErrors())
-		path, h := adminv1connect.NewUserServiceHandler(userService{auth: a}, opts)
-		r.Mount(path, h)
-		path, h = adminv1connect.NewTargetServiceHandler(targetService{targets: targets}, opts)
-		r.Mount(path, h)
-		path, h = adminv1connect.NewDomainServiceHandler(domainService{domains: domains}, opts)
-		r.Mount(path, h)
-		path, h = adminv1connect.NewRouteServiceHandler(routeService{routes: routes}, opts)
-		r.Mount(path, h)
+		server := connect.NewServer(hideInternalErrors())
+		adminv1connect.RegisterUserServiceHandler(server, userService{auth: a})
+		adminv1connect.RegisterTargetServiceHandler(server, targetService{targets: targets})
+		adminv1connect.RegisterDomainServiceHandler(server, domainService{domains: domains})
+		adminv1connect.RegisterRouteServiceHandler(server, routeService{routes: routes})
+		connecthttp.Mount(r, server)
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	slog.Info("starting server", "addr", addr)
