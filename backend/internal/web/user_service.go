@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/internal/auth"
 	"github.com/appare45/load-balancer/internal/user"
@@ -17,13 +17,13 @@ type userService struct {
 }
 
 // GetMe answers with the signed-in user.
-func (s userService) GetMe(ctx context.Context, _ *connect.Request[adminv1.GetMeRequest]) (*connect.Response[adminv1.GetMeResponse], error) {
+func (s userService) GetMe(ctx context.Context, _ *adminv1.GetMeRequest) (*adminv1.GetMeResponse, error) {
 	u, err := s.auth.User(ctx)
 	if errors.Is(err, user.ErrNotFound) {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not signed in"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "not signed in")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("finding user: %w", err)
 	}
-	return connect.NewResponse(&adminv1.GetMeResponse{Id: string(u.ID), Email: u.Email}), nil
+	return &adminv1.GetMeResponse{Id: string(u.ID), Email: u.Email}, nil
 }

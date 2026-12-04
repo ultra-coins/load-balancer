@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/authn"
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -32,7 +32,7 @@ func (f *fakeDomains) Create(userID user.ID, name string) (*domain.Domain, error
 
 func TestCreateDomain(t *testing.T) {
 	ctx := authn.SetInfo(context.Background(), &auth.Principal{UserID: "user-1"})
-	req := connect.NewRequest(&adminv1.CreateDomainRequest{Name: "web"})
+	req := &adminv1.CreateDomainRequest{Name: "web"}
 
 	t.Run("stores the domain for the signed-in user and answers it", func(t *testing.T) {
 		repo := &fakeDomains{}
@@ -42,14 +42,14 @@ func TestCreateDomain(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, user.ID("user-1"), repo.userID)
 		assert.Equal(t, "web", repo.name)
-		assert.Equal(t, "d", res.Msg.Domain.Id)
-		assert.Equal(t, "web", res.Msg.Domain.Name)
+		assert.Equal(t, "d", res.Domain.Id)
+		assert.Equal(t, "web", res.Domain.Name)
 	})
 
 	t.Run("an invalid name is invalid argument and is not stored", func(t *testing.T) {
 		repo := &fakeDomains{}
 
-		_, err := domainService{domains: repo}.CreateDomain(ctx, connect.NewRequest(&adminv1.CreateDomainRequest{Name: "Web"}))
+		_, err := domainService{domains: repo}.CreateDomain(ctx, &adminv1.CreateDomainRequest{Name: "Web"})
 
 		assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 		assert.Empty(t, repo.name, "the repository is not called")

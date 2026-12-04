@@ -5,23 +5,23 @@ import (
 	"errors"
 	"log/slog"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 )
 
 // hideInternalErrors logs the errors of a handler that are not *connect.Error,
 // and answers them as internal without their cause.
-func hideInternalErrors() connect.UnaryInterceptorFunc {
-	return func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			res, err := next(ctx, req)
+func hideInternalErrors() connect.ServerInterceptor {
+	return func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+			err := next(ctx, spec, stream)
 			if err == nil {
-				return res, nil
+				return nil
 			}
 			if _, ok := errors.AsType[*connect.Error](err); ok {
-				return nil, err
+				return err
 			}
-			slog.ErrorContext(ctx, "rpc failed", "procedure", req.Spec().Procedure, "err", err)
-			return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
+			slog.ErrorContext(ctx, "rpc failed", "procedure", spec.Procedure, "err", err)
+			return connect.NewError(connect.CodeInternal, "internal error")
 		}
 	}
 }

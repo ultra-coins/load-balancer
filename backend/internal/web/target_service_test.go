@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/authn"
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -36,10 +36,10 @@ func (f *fakeTargets) CreateGroup(userID user.ID, name string, targets []target.
 
 func TestCreateTargetGroup(t *testing.T) {
 	ctx := authn.SetInfo(context.Background(), &auth.Principal{UserID: "user-1"})
-	req := connect.NewRequest(&adminv1.CreateTargetGroupRequest{
+	req := &adminv1.CreateTargetGroupRequest{
 		Name:    "web",
 		Targets: []*adminv1.TargetAddress{{Ip: "10.0.0.1", Port: 8080}},
-	})
+	}
 
 	t.Run("stores the group and its targets for the signed-in user and answers them", func(t *testing.T) {
 		repo := &fakeTargets{}
@@ -49,15 +49,15 @@ func TestCreateTargetGroup(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, user.ID("user-1"), repo.userID)
 		assert.Equal(t, "web", repo.name)
-		assert.Equal(t, "g", res.Msg.TargetGroup.Id)
-		require.Len(t, res.Msg.TargetGroup.Targets, 1)
-		assert.Equal(t, "10.0.0.1", res.Msg.TargetGroup.Targets[0].Ip)
-		assert.Equal(t, int32(8080), res.Msg.TargetGroup.Targets[0].Port)
+		assert.Equal(t, "g", res.TargetGroup.Id)
+		require.Len(t, res.TargetGroup.Targets, 1)
+		assert.Equal(t, "10.0.0.1", res.TargetGroup.Targets[0].Ip)
+		assert.Equal(t, int32(8080), res.TargetGroup.Targets[0].Port)
 	})
 
 	t.Run("stores the name without the whitespace around it", func(t *testing.T) {
 		repo := &fakeTargets{}
-		padded := connect.NewRequest(&adminv1.CreateTargetGroupRequest{Name: "  web "})
+		padded := &adminv1.CreateTargetGroupRequest{Name: "  web "}
 
 		_, err := targetService{targets: repo}.CreateTargetGroup(ctx, padded)
 
@@ -67,7 +67,7 @@ func TestCreateTargetGroup(t *testing.T) {
 
 	t.Run("a request that does not validate is invalid argument and is not stored", func(t *testing.T) {
 		repo := &fakeTargets{}
-		bad := connect.NewRequest(&adminv1.CreateTargetGroupRequest{Name: "  "})
+		bad := &adminv1.CreateTargetGroupRequest{Name: "  "}
 
 		_, err := targetService{targets: repo}.CreateTargetGroup(ctx, bad)
 

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/authn"
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -43,7 +43,7 @@ func (f *fakeRoutes) Create(userID user.ID, domainID domain.ID, groupID target.G
 
 func TestCreateRoute(t *testing.T) {
 	ctx := authn.SetInfo(context.Background(), &auth.Principal{UserID: "user-1"})
-	req := connect.NewRequest(&adminv1.CreateRouteRequest{DomainId: domainID, TargetGroupId: groupID})
+	req := &adminv1.CreateRouteRequest{DomainId: domainID, TargetGroupId: groupID}
 
 	t.Run("stores the route for the signed-in user and answers it", func(t *testing.T) {
 		repo := &fakeRoutes{}
@@ -54,23 +54,23 @@ func TestCreateRoute(t *testing.T) {
 		assert.Equal(t, user.ID("user-1"), repo.userID)
 		assert.Equal(t, domain.ID(domainID), repo.domainID)
 		assert.Equal(t, target.GroupID(groupID), repo.groupID)
-		assert.Equal(t, "r", res.Msg.Route.Id)
-		assert.Equal(t, domainID, res.Msg.Route.DomainId)
-		assert.Equal(t, groupID, res.Msg.Route.TargetGroupId)
+		assert.Equal(t, "r", res.Route.Id)
+		assert.Equal(t, domainID, res.Route.DomainId)
+		assert.Equal(t, groupID, res.Route.TargetGroupId)
 	})
 
 	t.Run("an id in another UUID notation is passed on in the canonical form", func(t *testing.T) {
 		for _, notation := range []string{strings.ToUpper(domainID), "{" + domainID + "}", "urn:uuid:" + domainID} {
 			repo := &fakeRoutes{}
 
-			res, err := routeService{routes: repo}.CreateRoute(ctx, connect.NewRequest(&adminv1.CreateRouteRequest{
+			res, err := routeService{routes: repo}.CreateRoute(ctx, &adminv1.CreateRouteRequest{
 				DomainId:      notation,
 				TargetGroupId: groupID,
-			}))
+			})
 
 			require.NoError(t, err)
 			assert.Equal(t, domain.ID(domainID), repo.domainID)
-			assert.Equal(t, domainID, res.Msg.Route.DomainId)
+			assert.Equal(t, domainID, res.Route.DomainId)
 		}
 	})
 
@@ -81,7 +81,7 @@ func TestCreateRoute(t *testing.T) {
 		} {
 			repo := &fakeRoutes{}
 
-			_, err := routeService{routes: repo}.CreateRoute(ctx, connect.NewRequest(r))
+			_, err := routeService{routes: repo}.CreateRoute(ctx, r)
 
 			assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 			assert.False(t, repo.called)

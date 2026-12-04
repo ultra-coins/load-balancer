@@ -5,14 +5,14 @@ import (
 	"errors"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestHideInternalErrors(t *testing.T) {
 	call := func(err error) error {
-		next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) { return nil, err }
-		_, got := hideInternalErrors()(next)(t.Context(), connect.NewRequest(&struct{}{}))
+		next := func(context.Context, connect.Spec, connect.ServerStream) error { return err }
+		got := hideInternalErrors()(next)(t.Context(), connect.Spec{}, nil)
 		return got
 	}
 
@@ -24,7 +24,7 @@ func TestHideInternalErrors(t *testing.T) {
 	})
 
 	t.Run("a connect.Error is answered as it is", func(t *testing.T) {
-		want := connect.NewError(connect.CodeUnauthenticated, errors.New("not signed in"))
+		want := connect.NewError(connect.CodeUnauthenticated, "not signed in")
 
 		assert.Same(t, want, call(want))
 	})
