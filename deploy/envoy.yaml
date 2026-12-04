@@ -1,5 +1,7 @@
 # load-balancer のデータプレーン。envoy と、LDS/CDS を配る xds を、同じ Pod に入れる(xds はサイドカー)。
 # envoy-gateway(uc-gateway)の背後に置き、*.lb-stg.ultra-coins.net の通信を中継させる。
+# あわせて、専用の VIP でも公開する。speaker(サイドカー)が、同じ Pod の envoy が健全な間だけ VIP/32 を BGP で広報し、
+# VIP 宛の通信は Cilium が envoy の Pod に分散する
 # xds は、スナップショットをプロセス内に持ち、DB を poll する。envoy の台数だけ xds も動く(3 台)。
 # スナップショットの version は内容のハッシュなので、どの Pod の xds も同じ DB なら同じ版を配る
 apiVersion: v1
@@ -57,6 +59,14 @@ metadata:
   namespace: load-balancer
 spec:
   replicas: 3
+  # ルーターからは speaker の送信元がノードの IP に見えるので、同じノードに新旧の Pod を同時に置かない
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  # 次の Pod を止める前に、新しい speaker の BGP の確立と広報を待つ
+  minReadySeconds: 15
   selector:
     matchLabels:
       app: load-balancer-envoy
@@ -66,6 +76,21 @@ spec:
         app: load-balancer-envoy
     spec:
       enableServiceLinks: false
+      affinity:
+        # control-plane には置かない(kube-vip が、同じノードの IP でルーターとピアを張っている)
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+        # ルーターは送信元の IP ごとに 1 つのピアしか持てないので、1 ノードに 1 Pod にする
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: load-balancer-envoy
       # 3 台を別々の rack に置き、1 rack の障害で全台が落ちないようにする。
       # 標準の topology.kubernetes.io/zone ラベルを使う(値は zone-<rack 名> で、infra の nix/inventory/green.json が正。
       # k8s/valkey と同じ)。rack が 3 つ未満だと、残りが Pending になる(DoNotSchedule)
@@ -94,6 +119,16 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 10000
+          # listener は xds から設定を受け取ってから開く。開くまで Service の backend にしない
+          readinessProbe:
+            tcpSocket:
+              port: 10000
+            periodSeconds: 2
+          # 終了時は、speaker の withdraw と backend からの除外が伝わるまで、envoy を止めない
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           volumeMounts:
             - name: config
               mountPath: /etc/envoy
@@ -123,10 +158,39 @@ spec:
             - name: postgres-client
               mountPath: /certs
               readOnly: true
+        # BGP の状態を条件にした readinessProbe は付けない(ルーターの障害で、正常な envoy が backend から外れないようにする)
+        - name: speaker
+          image: ghcr.io/appare45/load-balancer-speaker:latest
+          env:
+            # Service の lbipam.cilium.io/ips と合わせること
+            - name: VIP
+              value: 192.168.30.3
+            - name: HOST_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            # ピアの選択に使う。ノードの zone ラベルは、Pod にコピーされる(Kubernetes 1.35 以降の PodTopologyLabelsAdmission)
+            - name: ZONE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['topology.kubernetes.io/zone']
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: speaker-peers
+              mountPath: /etc/speaker
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: load-balancer-envoy
+        - name: speaker-peers
+          configMap:
+            name: load-balancer-speaker-peers
         - name: postgres-client
           secret:
             secretName: load-balancer-postgres-client
@@ -148,7 +212,15 @@ kind: Service
 metadata:
   name: load-balancer-envoy
   namespace: load-balancer
+  annotations:
+    # VIP は speaker が広報するので、kube-vip には扱わせない
+    kube-vip.io/ignore: "true"
+    # VIP は Cilium LB-IPAM が割り当てる(infra 側の CiliumLoadBalancerIPPool が必要。無い間は pending)
+    lbipam.cilium.io/ips: 192.168.30.3
 spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Cluster
   selector:
     app: load-balancer-envoy
   ports:

@@ -7,6 +7,7 @@
 | `backend/` | Go のバックエンド（単一モジュール） |
 | `backend/cmd/admin` | 管理 API サーバー（ConnectRPC、OIDC 認証、PostgreSQL） |
 | `backend/cmd/xds` | envoy に設定を配る xDS コントロールプレーン |
+| `backend/cmd/speaker` | envoy が健全な間だけ VIP を BGP で広報する(envoy のサイドカー) |
 | `backend/cmd/atlas-loader` | Atlas が移行先とするスキーマを出力する |
 | `backend/internal/` | admin の実装（auth, session, store, web など） |
 | `backend/gen/` | `proto/` から生成したコード（`make proto`） |
@@ -26,6 +27,7 @@
 ```sh
 docker build --target admin backend
 docker build --target xds backend
+docker build --target speaker backend
 ```
 
 ## 主な make ターゲット
