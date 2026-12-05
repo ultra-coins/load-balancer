@@ -1,0 +1,100 @@
+# envoy に LDS/CDS を配る xDS コントロールプレーン。DB に繋がるのはこの Pod だけ。
+# スナップショットはプロセス内に持ち、DB を poll する。version は内容のハッシュなので、どの Pod も同じ DB なら同じ版を配る
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-balancer-xds
+  namespace: load-balancer
+spec:
+  replicas: 2
+  # 全 Pod を同じバージョンで動かす
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: load-balancer-xds
+  template:
+    metadata:
+      labels:
+        app: load-balancer-xds
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: load-balancer-ghcr
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: xds
+          image: ghcr.io/appare45/load-balancer-xds:latest
+          env:
+            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
+            - name: DB_DSN
+              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
+            # envoy の bootstrap(envoy.yaml の ConfigMap)の node.cluster と合わせること
+            - name: XDS_NODE_CLUSTER
+              value: load-balancer
+            # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。envoy.yaml の HTTPRoute の hostnames と合わせること
+            - name: XDS_HOST_SUFFIX
+              value: lb-stg.ultra-coins.net
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 18000
+          volumeMounts:
+            - name: postgres-client
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: postgres-client
+          secret:
+            secretName: load-balancer-postgres-client
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: load-balancer-xds
+  namespace: load-balancer
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: load-balancer-xds
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: load-balancer-xds
+  namespace: load-balancer
+spec:
+  selector:
+    app: load-balancer-xds
+  ports:
+    - name: grpc
+      port: 18000
+      targetPort: 18000
+---
+# xds へ入れるのは、envoy の Pod だけにする
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: load-balancer-xds
+  namespace: load-balancer
+spec:
+  podSelector:
+    matchLabels:
+      app: load-balancer-xds
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: load-balancer-envoy
+      ports:
+        - port: 18000
