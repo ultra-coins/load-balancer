@@ -1,9 +1,7 @@
-# load-balancer のデータプレーン。envoy と、LDS/CDS を配る xds を、同じ Pod に入れる(xds はサイドカー)。
+# load-balancer のデータプレーン。LDS/CDS は、別 Deployment の xds(xds.yaml)から受け取る。envoy の Pod は DB に繋がない。
 # envoy-gateway(uc-gateway)の背後に置き、*.lb-stg.ultra-coins.net の通信を中継させる。
 # あわせて、専用の VIP でも公開する。speaker(サイドカー)が、同じ Pod の envoy が健全な間だけ VIP/32 を BGP で広報し、
 # VIP 宛の通信は Cilium が envoy の Pod に分散する
-# xds は、スナップショットをプロセス内に持ち、DB を poll する。envoy の台数だけ xds も動く(3 台)。
-# スナップショットの version は内容のハッシュなので、どの Pod の xds も同じ DB なら同じ版を配る
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -50,7 +48,7 @@ data:
               - lb_endpoints:
                   - endpoint:
                       address:
-                        socket_address: { address: 127.0.0.1, port_value: 18000 }
+                        socket_address: { address: load-balancer-xds.load-balancer.svc.cluster.local, port_value: 18000 }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -133,31 +131,6 @@ spec:
             - name: config
               mountPath: /etc/envoy
               readOnly: true
-        - name: xds
-          image: ghcr.io/appare45/load-balancer-xds:latest
-          env:
-            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
-            - name: DB_DSN
-              value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
-            # envoy の bootstrap(上の ConfigMap)の node.cluster と合わせること
-            - name: XDS_NODE_CLUSTER
-              value: load-balancer
-            # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。下の HTTPRoute の hostnames と合わせること
-            - name: XDS_HOST_SUFFIX
-              value: lb-stg.ultra-coins.net
-          securityContext:
-            runAsUser: 65532
-            runAsGroup: 65532
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: [ALL]
-          # envoy から 127.0.0.1:18000 で繋ぐだけで、Service は作らない
-          ports:
-            - containerPort: 18000
-          volumeMounts:
-            - name: postgres-client
-              mountPath: /certs
-              readOnly: true
         # BGP の状態を条件にした readinessProbe は付けない(ルーターの障害で、正常な envoy が backend から外れないようにする)
         - name: speaker
           image: ghcr.io/appare45/load-balancer-speaker:latest
@@ -191,9 +164,6 @@ spec:
         - name: speaker-peers
           configMap:
             name: load-balancer-speaker-peers
-        - name: postgres-client
-          secret:
-            secretName: load-balancer-postgres-client
 ---
 # node drain で、複数の Pod が同時に evict されないようにする
 apiVersion: policy/v1

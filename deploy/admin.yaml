@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       # backend/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。適用済みのものは飛ばす。
       # 失敗すると新しい Pod は起動せず、成功するまでやり直す(古い Pod は動き続ける)。
-      # xds はこの順序の対象外なので、スキーマの変更は、古いコードでも動く形にすること
+      # xds(xds.yaml)はこの順序の対象外なので、スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
           image: ghcr.io/appare45/load-balancer-migrate:latest

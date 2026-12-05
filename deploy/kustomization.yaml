@@ -5,6 +5,7 @@ resources:
   - onepassworditem.yaml
   - postgres-client.yaml
   - admin.yaml
+  - xds.yaml
   - envoy.yaml
 # speaker のピア(zone ごと)。名前にハッシュが付くので、変更すると envoy の Pod が入れ替わる
 configMapGenerator:
