@@ -113,20 +113,35 @@ spec:
           configMap:
             name: load-balancer-envoy
 ---
-# envoy から DB(postgres namespace)へは繋がせない。envoy が必要とする xds(xds.yaml)と上流の backend へは、これまで通り繋がる
+# envoy の egress は、xds・DNS・クラスタ外(world)だけに絞る。クラスタ内の Pod やノードへは、誤った設定でも繋がらない。
+# world はクラスタ外の宛先で、Pod・ノード・host を含まない
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: load-balancer-envoy-deny-db
+  name: load-balancer-envoy-egress
   namespace: load-balancer
 spec:
   endpointSelector:
     matchLabels:
       app: load-balancer-envoy
-  egressDeny:
+  egress:
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: postgres
+            app: load-balancer-xds
+      toPorts:
+        - ports:
+            - port: "18000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEntities:
+        - world
 ---
 # node drain で、複数の Pod が同時に evict されないようにする
 apiVersion: policy/v1
