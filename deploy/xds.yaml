@@ -18,7 +18,6 @@ spec:
       labels:
         app: load-balancer-xds
     spec:
-      # Kubernetes API は使わないので、ServiceAccount のトークンをマウントしない
       automountServiceAccountToken: false
       enableServiceLinks: false
       imagePullSecrets:
@@ -48,7 +47,7 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 18000
-          # 最初のスナップショットができるまで SERVING を返さない。それまで Service の backend にしない
+          # 最初のスナップショットができたら Ready にする
           readinessProbe:
             grpc:
               port: 18000

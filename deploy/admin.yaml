@@ -13,7 +13,6 @@ spec:
       labels:
         app: load-balancer-admin
     spec:
-      # Kubernetes API は使わないので、ServiceAccount のトークンをマウントしない
       automountServiceAccountToken: false
       enableServiceLinks: false
       imagePullSecrets:
