@@ -27,10 +27,7 @@ type ID string
 // one route.
 type Route struct {
 	ID ID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	// UserID is the owner of both the domain and the target group; the
-	// foreign keys of DomainID and TargetGroupID include it. The unique index
-	// includes it too, so that another user's route is never reported as a
-	// duplicate before the foreign keys reject the pair.
+	// UserID is the owner of both the domain and the target group.
 	UserID        user.ID        `gorm:"type:uuid;not null;uniqueIndex:idx_routes_user_domain"`
 	DomainID      domain.ID      `gorm:"type:uuid;not null;uniqueIndex:idx_routes_user_domain"`
 	TargetGroupID target.GroupID `gorm:"type:uuid;not null;index:idx_routes_target_group"`

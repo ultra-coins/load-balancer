@@ -67,9 +67,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      # 3 台を別々の rack に置き、1 rack の障害で全台が落ちないようにする。
-      # 標準の topology.kubernetes.io/zone ラベルを使う(値は zone-<rack 名> で、infra の nix/inventory/green.json が正。
-      # k8s/valkey と同じ)。rack が 3 つ未満だと、残りが Pending になる(DoNotSchedule)
+      # 3 台を別々の rack に置く。zone ラベルの値は zone-<rack 名>(infra の nix/inventory/green.json が正)
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
@@ -95,12 +93,12 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 10000
-          # listener は xds から設定を受け取ってから開く。開くまで Service の backend にしない
+          # listener が開いたら Ready にする
           readinessProbe:
             tcpSocket:
               port: 10000
             periodSeconds: 2
-          # 終了時は、backend からの除外が伝わるまで、envoy を止めない
+          # 終了前に、backend から除外されるのを待つ
           lifecycle:
             preStop:
               sleep:
@@ -114,7 +112,7 @@ spec:
           configMap:
             name: load-balancer-envoy
 ---
-# envoy の egress を、xds・DNS・クラスタ外(world。Pod・ノード・host を含まない)に限る。kube-apiserver と 192.168.0.0/16 は拒否する
+# envoy の egress を、xds・DNS・クラスタ外に限る。kube-apiserver と 192.168.0.0/16 は拒否する
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -148,7 +146,7 @@ spec:
     - toCIDR:
         - 192.168.0.0/16
 ---
-# node drain で、複数の Pod が同時に evict されないようにする
+# node drain で同時に evict する Pod を 1 台までにする
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -166,9 +164,8 @@ metadata:
   name: load-balancer-envoy
   namespace: load-balancer
   annotations:
-    # VIP は Cilium が広報するので、kube-vip には扱わせない
     kube-vip.io/ignore: "true"
-    # VIP は Cilium LB-IPAM が割り当てる(infra 側の CiliumLoadBalancerIPPool が必要。無い間は pending)
+    # VIP は Cilium LB-IPAM が割り当てる(CiliumLoadBalancerIPPool は infra 側)
     lbipam.cilium.io/ips: 192.168.30.3
 spec:
   type: LoadBalancer
@@ -180,8 +177,7 @@ spec:
     - port: 80
       targetPort: 10000
 ---
-# *.lb-stg.ultra-coins.net は、uc-gateway に HTTPS のリスナーも証明書も無い(dev3.appare45.com のワイルドカードの対象外)ので、
-# いまは http(80)リスナーだけに付ける。HTTPS にするには、uc-gateway に *.lb-stg.ultra-coins.net のリスナーと証明書を足すこと
+# *.lb-stg.ultra-coins.net を uc-gateway の http(80)リスナーで受ける
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

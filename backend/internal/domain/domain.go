@@ -12,8 +12,7 @@ import (
 	"github.com/appare45/load-balancer/internal/user"
 )
 
-// MaxNameLength is the longest name. With a hyphen and a UUID after it, the
-// name still fits in a 63-character DNS label.
+// MaxNameLength is the longest name.
 const MaxNameLength = 20
 
 // ErrInvalidName is returned for a name that is not 1-MaxNameLength lowercase

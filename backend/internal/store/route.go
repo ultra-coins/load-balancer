@@ -34,8 +34,7 @@ func (r *RouteStore) Create(userID user.ID, domainID domain.ID, groupID target.G
 
 func (r *RouteStore) ListSites(ctx context.Context) ([]route.Site, error) {
 	var sites []route.Site
-	// The queries read one snapshot of the database, so that a domain or a
-	// target group deleted meanwhile is missing from none of them.
+	// The queries read one snapshot of the database.
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var routes []route.Route
 		if err := tx.Order("created_at, id").Find(&routes).Error; err != nil {

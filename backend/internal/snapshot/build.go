@@ -42,8 +42,7 @@ type Rejection struct {
 }
 
 // Validate splits the sites into those that can be served and those that
-// cannot. Of sites sharing a host none is served, since which of them owns the
-// host is not known.
+// cannot. Of sites sharing a host none is served.
 func Validate(hostSuffix string, sites []routemodel.Site) (valid []routemodel.Site, rejected []Rejection) {
 	sitesOfHost := make(map[string]int, len(sites))
 	for _, s := range sites {
@@ -65,9 +64,7 @@ func Validate(hostSuffix string, sites []routemodel.Site) (valid []routemodel.Si
 
 // BuildSnapshot returns the snapshot that sends the traffic of each site's
 // host to its target group. Sites that Validate rejects are left out and
-// returned, so that one broken site does not stop the others. The version is
-// the hash of the resources, so equal sites give equal versions, including
-// across restarts.
+// returned. The version is the hash of the resources.
 func BuildSnapshot(c conf.XDSConf, sites []routemodel.Site) (*cache.Snapshot, []Rejection, error) {
 	sites, rejected := Validate(c.HostSuffix, sites)
 	var clusters []types.Resource

@@ -17,8 +17,7 @@ spec:
       enableServiceLinks: false
       imagePullSecrets:
         - name: load-balancer-ghcr
-      # admin から dex.dev3.appare45.com へは、WAN 公開 IP だと繋がらないので、envoy-gateway の LB VIP に直接解決させる
-      # (理由は base/argocd/argocd.yaml。VIP を変えるときはここも合わせること)
+      # dex.dev3.appare45.com を envoy-gateway の LB VIP に解決する。VIP は infra の base/argocd/argocd.yaml と合わせること
       hostAliases:
         - ip: "192.168.30.2"
           hostnames:
@@ -31,9 +30,8 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
-      # backend/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。適用済みのものは飛ばす。
-      # 失敗すると新しい Pod は起動せず、成功するまでやり直す(古い Pod は動き続ける)。
-      # xds(xds.yaml)はこの順序の対象外なので、スキーマの変更は、古いコードでも動く形にすること
+      # backend/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。
+      # スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
           image: ghcr.io/appare45/load-balancer-migrate:latest
@@ -41,7 +39,7 @@ spec:
             - migrate
             - apply
             - --dir=file:///migrations
-            # パスワードはなく、クライアント証明書(postgres-client.yaml)で認証する
+            # クライアント証明書(postgres-client.yaml)で認証する
             - --url=postgres://load_balancer@postgres-rw.postgres.svc.cluster.local:5432/load_balancer?search_path=public&sslmode=verify-full&sslrootcert=/certs/ca.crt&sslcert=/certs/tls.crt&sslkey=/certs/tls.key
           env:
             - name: HOME
@@ -67,11 +65,9 @@ spec:
               mountPath: /tmp
       containers:
         - name: admin
-          # TODO: イメージを公開する workflow がまだ無い。ghcr.io に push してから、タグを実在するものにすること
           image: ghcr.io/appare45/load-balancer-admin:latest
           env:
-            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する。
-            # サーバー証明書も同じ CA で発行されているので、ca.crt で verify-full の検証ができる
+            # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
               value: host=postgres-rw.postgres.svc.cluster.local user=load_balancer dbname=load_balancer port=5432 sslmode=verify-full sslrootcert=/certs/ca.crt sslcert=/certs/tls.crt sslkey=/certs/tls.key
             - name: PUBLIC_URL

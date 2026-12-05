@@ -1,9 +1,7 @@
 // Command atlas-loader prints the schema Atlas should migrate to, as SQL.
 //
 // atlas.hcl runs it as an external schema. It lists the same models as the
-// application, plus the foreign keys, which the models leave out on purpose:
-// putting User on Session would make session depend on user, and saving a
-// Session with its User set would also write the users table.
+// application, plus the foreign keys.
 package main
 
 import (
