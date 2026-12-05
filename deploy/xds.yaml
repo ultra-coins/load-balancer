@@ -7,6 +7,9 @@ metadata:
   namespace: load-balancer
 spec:
   replicas: 2
+  # 新旧のバージョンの xds を同時に動かさない。止まっている間も、envoy は直前の設定で動き続ける
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: load-balancer-xds
