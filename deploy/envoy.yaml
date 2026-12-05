@@ -1,4 +1,4 @@
-# load-balancer のデータプレーン。LDS/CDS は、別 Deployment の xds(xds.yaml)から受け取る。envoy の Pod は DB に繋がない。
+# load-balancer のデータプレーン。LDS/CDS は、別 Deployment の xds(xds.yaml)から受け取る。
 # envoy-gateway(uc-gateway)の背後に置き、*.lb-stg.ultra-coins.net の通信を中継させる。
 # あわせて、専用の VIP でも公開する。VIP/32 は Cilium の BGP Control Plane が広報し(定義は infra の base/cilium/bgp.yaml)、
 # VIP 宛の通信は Cilium が envoy の Pod に分散する
@@ -113,8 +113,7 @@ spec:
           configMap:
             name: load-balancer-envoy
 ---
-# envoy の egress は、xds・DNS・クラスタ外(world)だけに絞る。クラスタ内の Pod やノードへは、誤った設定でも繋がらない。
-# world はクラスタ外の宛先で、Pod・ノード・host を含まない
+# envoy の egress を、xds・DNS・クラスタ外(world。Pod・ノード・host を含まない)に限る
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

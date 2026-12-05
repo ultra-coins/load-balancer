@@ -1,4 +1,4 @@
-# envoy に LDS/CDS を配る xDS コントロールプレーン。DB に繋がるのはこの Pod だけで、envoy の Pod には DB の認証情報を渡さない。
+# envoy に LDS/CDS を配る xDS コントロールプレーン。DB に繋がるのはこの Pod だけ。
 # スナップショットはプロセス内に持ち、DB を poll する。version は内容のハッシュなので、どの Pod も同じ DB なら同じ版を配る
 apiVersion: apps/v1
 kind: Deployment
@@ -7,7 +7,7 @@ metadata:
   namespace: load-balancer
 spec:
   replicas: 2
-  # 新旧のバージョンの xds を同時に動かさない。止まっている間も、envoy は直前の設定で動き続ける
+  # 全 Pod を同じバージョンで動かす
   strategy:
     type: Recreate
   selector:
