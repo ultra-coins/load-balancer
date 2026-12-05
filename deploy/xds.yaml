@@ -18,6 +18,8 @@ spec:
       labels:
         app: load-balancer-xds
     spec:
+      # Kubernetes API は使わないので、ServiceAccount のトークンをマウントしない
+      automountServiceAccountToken: false
       enableServiceLinks: false
       imagePullSecrets:
         - name: load-balancer-ghcr
@@ -46,6 +48,11 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 18000
+          # 最初のスナップショットができるまで SERVING を返さない。それまで Service の backend にしない
+          readinessProbe:
+            grpc:
+              port: 18000
+            periodSeconds: 2
           volumeMounts:
             - name: postgres-client
               mountPath: /certs

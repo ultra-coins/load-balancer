@@ -13,6 +13,8 @@ spec:
       labels:
         app: load-balancer-admin
     spec:
+      # Kubernetes API は使わないので、ServiceAccount のトークンをマウントしない
+      automountServiceAccountToken: false
       enableServiceLinks: false
       imagePullSecrets:
         - name: load-balancer-ghcr
@@ -93,6 +95,10 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 4000
+          readinessProbe:
+            tcpSocket:
+              port: 4000
+            periodSeconds: 2
           volumeMounts:
             - name: postgres-client
               mountPath: /certs

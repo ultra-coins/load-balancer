@@ -65,6 +65,8 @@ spec:
       labels:
         app: load-balancer-envoy
     spec:
+      # Kubernetes API は使わないので、ServiceAccount のトークンをマウントしない
+      automountServiceAccountToken: false
       enableServiceLinks: false
       # 3 台を別々の rack に置き、1 rack の障害で全台が落ちないようにする。
       # 標準の topology.kubernetes.io/zone ラベルを使う(値は zone-<rack 名> で、infra の nix/inventory/green.json が正。
@@ -113,7 +115,8 @@ spec:
           configMap:
             name: load-balancer-envoy
 ---
-# envoy の egress を、xds・DNS・クラスタ外(world。Pod・ノード・host を含まない)に限る
+# envoy の egress を、xds・DNS・クラスタ外(world。Pod・ノード・host を含まない)に限る。
+# kube-apiserver の VIP と 192.168.0.0/24 は world の許可を通るので、egressDeny で拒否する
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -141,6 +144,11 @@ spec:
               protocol: ANY
     - toEntities:
         - world
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
+    - toCIDR:
+        - 192.168.0.0/24
 ---
 # node drain で、複数の Pod が同時に evict されないようにする
 apiVersion: policy/v1
