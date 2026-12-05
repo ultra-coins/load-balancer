@@ -11,8 +11,7 @@ type Store struct {
 	db *gorm.DB
 }
 
-// New returns the stores on db. The tables are created by the Atlas
-// migrations in admin/migrations, not here.
+// New returns the stores on db.
 func New(db *gorm.DB) (*Store, error) {
 	return &Store{db: db}, nil
 }

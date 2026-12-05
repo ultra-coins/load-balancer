@@ -80,8 +80,7 @@ func makeConfigSource() *core.ConfigSource {
 	return source
 }
 
-// marshalAny packs m deterministically, so that equal messages give equal
-// bytes, which the snapshot version is a hash of.
+// marshalAny packs m deterministically.
 func marshalAny(m proto.Message) (*anypb.Any, error) {
 	a := &anypb.Any{}
 	if err := anypb.MarshalFrom(a, m, proto.MarshalOptions{Deterministic: true}); err != nil {

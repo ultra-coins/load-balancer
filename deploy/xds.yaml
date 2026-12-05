@@ -1,5 +1,4 @@
-# envoy に LDS/CDS を配る xDS コントロールプレーン。DB に繋がるのはこの Pod だけ。
-# スナップショットはプロセス内に持ち、DB を poll する。version は内容のハッシュなので、どの Pod も同じ DB なら同じ版を配る
+# envoy に LDS/CDS を配る xDS コントロールプレーン。DB を poll してスナップショットを作り、内容のハッシュを version にする
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,7 +6,6 @@ metadata:
   namespace: load-balancer
 spec:
   replicas: 2
-  # 全 Pod を同じバージョンで動かす
   strategy:
     type: Recreate
   selector:
@@ -18,6 +16,7 @@ spec:
       labels:
         app: load-balancer-xds
     spec:
+      automountServiceAccountToken: false
       enableServiceLinks: false
       imagePullSecrets:
         - name: load-balancer-ghcr
@@ -46,6 +45,11 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 18000
+          # 最初のスナップショットができたら Ready にする
+          readinessProbe:
+            grpc:
+              port: 18000
+            periodSeconds: 2
           volumeMounts:
             - name: postgres-client
               mountPath: /certs

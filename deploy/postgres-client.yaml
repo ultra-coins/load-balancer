@@ -1,7 +1,6 @@
 # 共有 Postgres(postgres namespace)に、クライアント証明書(cert 認証)で接続するための証明書。
 # commonName が PostgreSQL のユーザー名になる。発行できるのは、infra の cnpg-cluster の clients
-# (CertificateRequestPolicy)で許可した CN(load_balancer)と namespace(load-balancer)だけ。
-# サーバー証明書も同じ CA(ClusterIssuer postgres-client-ca)で発行されるので、Secret の ca.crt でサーバーを検証できる
+# (CertificateRequestPolicy)で許可した CN(load_balancer)と namespace(load-balancer)だけ
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

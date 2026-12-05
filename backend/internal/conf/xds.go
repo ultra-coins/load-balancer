@@ -26,9 +26,7 @@ type XDSConf struct {
 	PollInterval time.Duration `env:"XDS_POLL_INTERVAL" envDefault:"5s"`
 	DB           DBConf
 
-	// GRPC bounds the streams and connections of the management server. The
-	// gRPC default of a few streams per connection starves a proxy that
-	// multiplexes its requests over one connection.
+	// GRPC bounds the streams and connections of the management server.
 	GRPC GRPCConf
 }
 

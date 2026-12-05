@@ -99,7 +99,7 @@ func mustSnapshot(t *testing.T, sites ...routemodel.Site) *cache.Snapshot {
 }
 
 // snapshotJSON renders every resource of the snapshot as JSON, keyed by type
-// and name. protojson output is not byte-stable; json.Marshal compacts it.
+// and name.
 func snapshotJSON(t *testing.T, snap *cache.Snapshot) string {
 	t.Helper()
 	out := map[string]map[string]json.RawMessage{}

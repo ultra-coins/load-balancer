@@ -52,8 +52,7 @@ test:
 	@[ -n "$$TEST_DB_DSN" ] || echo "WARNING: TEST_DB_DSN is not set; the tests that use postgres are skipped" >&2
 	cd backend && go test ./...
 
-# Make "dex" resolve to this machine, so the browser reaches dex under the same
-# name as the admin container does. Needs sudo; safe to run twice.
+# Make "dex" resolve to this machine. Needs sudo; safe to run twice.
 hosts-add:
 	@if grep -q '$(HOSTS_MARK)$$' /etc/hosts; then \
 		echo "already in /etc/hosts"; \
