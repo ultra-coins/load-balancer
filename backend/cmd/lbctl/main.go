@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -53,17 +54,22 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
+// What login connects to when neither a flag nor its environment variable says
+// otherwise.
+const (
+	defaultServer   = "https://lb-stg-admin.dev3.appare45.com"
+	defaultIssuer   = "https://dex.dev3.appare45.com"
+	defaultClientID = "lb-stg"
+)
+
 func login(ctx context.Context, path string, args []string) error {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
-	server := fs.String("server", os.Getenv("LBCTL_SERVER"), "admin URL (env LBCTL_SERVER)")
-	issuer := fs.String("issuer", os.Getenv("LBCTL_ISSUER"), "OIDC issuer URL (env LBCTL_ISSUER)")
-	clientID := fs.String("client-id", os.Getenv("LBCTL_CLIENT_ID"), "OIDC client ID, the one admin uses (env LBCTL_CLIENT_ID)")
+	server := fs.String("server", cmp.Or(os.Getenv("LBCTL_SERVER"), defaultServer), "admin URL (env LBCTL_SERVER)")
+	issuer := fs.String("issuer", cmp.Or(os.Getenv("LBCTL_ISSUER"), defaultIssuer), "OIDC issuer URL (env LBCTL_ISSUER)")
+	clientID := fs.String("client-id", cmp.Or(os.Getenv("LBCTL_CLIENT_ID"), defaultClientID), "OIDC client ID, the one admin uses (env LBCTL_CLIENT_ID)")
 	insecure := fs.Bool("insecure", false, "allow http for --server and --issuer (development only)")
 	if err := fs.Parse(args); err != nil {
 		return err
-	}
-	if *server == "" || *issuer == "" || *clientID == "" {
-		return fmt.Errorf("--server, --issuer and --client-id are required")
 	}
 	if !*insecure {
 		for _, u := range []string{*server, *issuer} {
