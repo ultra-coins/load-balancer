@@ -60,7 +60,7 @@ func unauthenticated(challenge, format string, args ...any) error {
 	return err
 }
 
-// authenticateBearer returns the Principal of the signed-in CLI session that
+// authenticateBearer returns the Principal of the signed-in API session that
 // token names, which it extends.
 func (h *Handler) authenticateBearer(r *http.Request, token string) (any, error) {
 	sess, err := h.sessions.Find(token)
@@ -70,7 +70,7 @@ func (h *Handler) authenticateBearer(r *http.Request, token string) (any, error)
 	if err != nil {
 		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}
-	if sess.Kind != session.KindCLI || !sess.SignedIn() {
+	if sess.Kind != session.KindAPI || !sess.SignedIn() {
 		return nil, unauthenticated(challengeInvalidToken, "invalid token")
 	}
 	if err := h.touch(r, sess); err != nil {

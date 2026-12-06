@@ -18,8 +18,9 @@ type Kind string
 const (
 	// KindBrowser is a session a browser presents as a cookie.
 	KindBrowser Kind = "browser"
-	// KindCLI is a session the CLI presents as a bearer token.
-	KindCLI Kind = "cli"
+	// KindAPI is a session a client that is not a browser, such as the CLI,
+	// presents as a bearer token.
+	KindAPI Kind = "api"
 )
 
 // Session is one client's state. ID is the SHA-256 of the cookie value or

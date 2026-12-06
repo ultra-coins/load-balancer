@@ -46,7 +46,7 @@ type DBConf struct {
 
 type OIDCConf struct {
 	Issuer string `env:"OIDC_ISSUER,required"`
-	// ClientID is the public client shared by the browser login and the CLI.
+	// ClientID is the public client shared by the browser login and API clients.
 	ClientID string `env:"OIDC_CLIENT_ID,required"`
 }
 

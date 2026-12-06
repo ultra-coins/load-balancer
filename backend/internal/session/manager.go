@@ -102,15 +102,15 @@ func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue st
 	return value, nil
 }
 
-// IssueCLI stores a signed-in CLI session for the user and returns its bearer
+// IssueAPI stores a signed-in API session for the user and returns its bearer
 // token.
-func (m *Manager) IssueCLI(userID user.ID, c Client) (token string, err error) {
+func (m *Manager) IssueAPI(userID user.ID, c Client) (token string, err error) {
 	m.sweep()
 	token = randomString()
 	now := time.Now()
 	s := &Session{
 		ID:        hash(token),
-		Kind:      KindCLI,
+		Kind:      KindAPI,
 		UserID:    userID,
 		Client:    c,
 		ExpiresAt: now.Add(m.conf.TTL),

@@ -33,13 +33,13 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	r.Group(func(r chi.Router) {
 		r.Use(a.RecordClient)
 		server := connect.NewServer(hideInternalErrors())
-		adminv1connect.RegisterCLILoginServiceHandler(server, cliLoginService{auth: a})
+		adminv1connect.RegisterAPILoginServiceHandler(server, apiLoginService{auth: a})
 		connecthttp.Mount(r, server)
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
 		server := connect.NewServer(hideInternalErrors())
-		adminv1connect.RegisterCLISessionServiceHandler(server, cliSessionService{auth: a})
+		adminv1connect.RegisterAPISessionServiceHandler(server, apiSessionService{auth: a})
 		adminv1connect.RegisterUserServiceHandler(server, userService{auth: a})
 		adminv1connect.RegisterTargetServiceHandler(server, targetService{targets: targets})
 		adminv1connect.RegisterDomainServiceHandler(server, domainService{domains: domains})

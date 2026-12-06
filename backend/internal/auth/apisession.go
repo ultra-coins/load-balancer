@@ -11,9 +11,9 @@ import (
 	"github.com/appare45/load-balancer/internal/session"
 )
 
-// ErrNotCLISession is returned by EndCLISession for a request that is not
-// authenticated by a CLI session.
-var ErrNotCLISession = errors.New("not a CLI session")
+// ErrNotAPISession is returned by EndAPISession for a request that is not
+// authenticated by an API session.
+var ErrNotAPISession = errors.New("not an API session")
 
 type clientKey struct{}
 
@@ -30,10 +30,10 @@ func clientFrom(ctx context.Context) session.Client {
 	return c
 }
 
-// StartCLISession trades an ID token for a signed-in CLI session. It returns
+// StartAPISession trades an ID token for a signed-in API session. It returns
 // the session's bearer token and how long it is kept while idle. It returns an
 // identity.Rejection for an ID token that is not acceptable.
-func (h *Handler) StartCLISession(ctx context.Context, idToken string) (token string, ttl time.Duration, err error) {
+func (h *Handler) StartAPISession(ctx context.Context, idToken string) (token string, ttl time.Duration, err error) {
 	id, err := h.verify(ctx, idToken)
 	if err != nil {
 		return "", 0, err
@@ -42,19 +42,19 @@ func (h *Handler) StartCLISession(ctx context.Context, idToken string) (token st
 	if err != nil {
 		return "", 0, err
 	}
-	token, err = h.sessions.IssueCLI(userID, clientFrom(ctx))
+	token, err = h.sessions.IssueAPI(userID, clientFrom(ctx))
 	if err != nil {
-		return "", 0, fmt.Errorf("issuing CLI session: %w", err)
+		return "", 0, fmt.Errorf("issuing API session: %w", err)
 	}
 	return token, h.sessions.TTL(), nil
 }
 
-// EndCLISession ends the session of a request behind RequireSignIn, which
-// must be a CLI session.
-func (h *Handler) EndCLISession(ctx context.Context) error {
+// EndAPISession ends the session of a request behind RequireSignIn, which
+// must be an API session.
+func (h *Handler) EndAPISession(ctx context.Context) error {
 	p := FromContext(ctx)
-	if p.Session.Kind != session.KindCLI {
-		return ErrNotCLISession
+	if p.Session.Kind != session.KindAPI {
+		return ErrNotAPISession
 	}
 	if err := h.sessions.SignOut(p.Session); err != nil {
 		return fmt.Errorf("signing out: %w", err)

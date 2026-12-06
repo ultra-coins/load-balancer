@@ -13,6 +13,7 @@ import (
 
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
+	"github.com/appare45/load-balancer/internal/apiclient"
 	"github.com/appare45/load-balancer/internal/cli"
 )
 
@@ -66,8 +67,8 @@ func login(ctx context.Context, path string, args []string) error {
 	}
 	if !*insecure {
 		for _, u := range []string{*server, *issuer} {
-			if err := cli.RequireHTTPS(u); err != nil {
-				return err
+			if err := apiclient.RequireHTTPS(u); err != nil {
+				return fmt.Errorf("%w; pass --insecure to allow http", err)
 			}
 		}
 	}
@@ -95,7 +96,7 @@ func logout(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	revokeErr := creds.Revoke(ctx)
+	revokeErr := apiclient.DeleteSession(ctx, creds.Server, creds.Token)
 	return errors.Join(revokeErr, creds.Delete(path))
 }
 
@@ -106,7 +107,7 @@ func whoami(ctx context.Context, path string) error {
 	}
 
 	users := adminv1connect.NewUserServiceClient(
-		connect.NewClient(creds.Transport()))
+		connect.NewClient(apiclient.NewTransport(creds.Server, creds.Token)))
 	me, err := users.GetMe(ctx, &adminv1.GetMeRequest{})
 	if err != nil {
 		return err

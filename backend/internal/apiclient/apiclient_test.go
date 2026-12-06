@@ -1,4 +1,4 @@
-package cli
+package apiclient
 
 import (
 	"context"
@@ -22,7 +22,7 @@ func TestRequireHTTPS(t *testing.T) {
 	}
 }
 
-// fakeAdmin implements the CLI session services of admin, and records the
+// fakeAdmin implements the API session services of admin, and records the
 // Authorization header of each call.
 type fakeAdmin struct {
 	token   string
@@ -35,29 +35,29 @@ type fakeAdmin struct {
 
 type loginService struct{ *fakeAdmin }
 
-func (s loginService) CreateCLISession(context.Context, *adminv1.CreateCLISessionRequest) (*adminv1.CreateCLISessionResponse, error) {
+func (s loginService) CreateAPISession(context.Context, *adminv1.CreateAPISessionRequest) (*adminv1.CreateAPISessionResponse, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &adminv1.CreateCLISessionResponse{Token: s.token, ExpiresIn: 60}, nil
+	return &adminv1.CreateAPISessionResponse{Token: s.token, ExpiresIn: 60}, nil
 }
 
 type sessionService struct{ *fakeAdmin }
 
-func (s sessionService) DeleteCLISession(context.Context, *adminv1.DeleteCLISessionRequest) (*adminv1.DeleteCLISessionResponse, error) {
+func (s sessionService) DeleteAPISession(context.Context, *adminv1.DeleteAPISessionRequest) (*adminv1.DeleteAPISessionResponse, error) {
 	s.deleted++
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &adminv1.DeleteCLISessionResponse{}, nil
+	return &adminv1.DeleteAPISessionResponse{}, nil
 }
 
-// serveAdmin starts admin's CLI session services and returns their URL.
+// serveAdmin starts admin's API session services and returns their URL.
 func serveAdmin(t *testing.T, f *fakeAdmin) string {
 	t.Helper()
 	server := connect.NewServer()
-	adminv1connect.RegisterCLILoginServiceHandler(server, loginService{f})
-	adminv1connect.RegisterCLISessionServiceHandler(server, sessionService{f})
+	adminv1connect.RegisterAPILoginServiceHandler(server, loginService{f})
+	adminv1connect.RegisterAPISessionServiceHandler(server, sessionService{f})
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -76,15 +76,15 @@ func serveAdmin(t *testing.T, f *fakeAdmin) string {
 	return srv.URL
 }
 
-func TestExchange(t *testing.T) {
-	t.Run("keeps the token admin issued for the ID token", func(t *testing.T) {
-		f := &fakeAdmin{token: "cli-token"}
+func TestCreateSession(t *testing.T) {
+	t.Run("returns the token admin issued for the ID token", func(t *testing.T) {
+		f := &fakeAdmin{token: "api-token"}
 		url := serveAdmin(t, f)
 
-		creds, err := exchange(context.Background(), url, "id-token")
+		token, err := CreateSession(context.Background(), url, "id-token")
 
 		require.NoError(t, err)
-		assert.Equal(t, &Credentials{Server: url, Token: "cli-token"}, creds)
+		assert.Equal(t, "api-token", token)
 		assert.Equal(t, []string{"HTTP/2.0 application/grpc"}, f.protos, "gRPC over HTTP/2 without TLS")
 	})
 
@@ -92,21 +92,21 @@ func TestExchange(t *testing.T) {
 		f := &fakeAdmin{err: connect.NewError(connect.CodeUnauthenticated, "bad id_token")}
 		url := serveAdmin(t, f)
 
-		_, err := exchange(context.Background(), url, "id-token")
+		_, err := CreateSession(context.Background(), url, "id-token")
 
 		assert.Error(t, err)
 	})
 }
 
-func TestRevoke(t *testing.T) {
-	t.Run("sends the CLI token", func(t *testing.T) {
+func TestDeleteSession(t *testing.T) {
+	t.Run("sends the token", func(t *testing.T) {
 		f := &fakeAdmin{}
 		url := serveAdmin(t, f)
 
-		err := (&Credentials{Server: url, Token: "cli-token"}).Revoke(context.Background())
+		err := DeleteSession(context.Background(), url, "api-token")
 
 		require.NoError(t, err)
-		assert.Equal(t, []string{"Bearer cli-token"}, f.bearers)
+		assert.Equal(t, []string{"Bearer api-token"}, f.bearers)
 		assert.Equal(t, 1, f.deleted)
 	})
 
@@ -114,6 +114,6 @@ func TestRevoke(t *testing.T) {
 		f := &fakeAdmin{err: connect.NewError(connect.CodeUnauthenticated, "invalid token")}
 		url := serveAdmin(t, f)
 
-		assert.Error(t, (&Credentials{Server: url, Token: "cli-token"}).Revoke(context.Background()))
+		assert.Error(t, DeleteSession(context.Background(), url, "api-token"))
 	})
 }

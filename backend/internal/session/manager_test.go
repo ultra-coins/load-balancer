@@ -191,7 +191,7 @@ func TestSignIn(t *testing.T) {
 	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }
 
-func TestIssueCLI(t *testing.T) {
+func TestIssueAPI(t *testing.T) {
 	m, repo := newManager()
 	repo.On("DeleteExpired", mock.Anything, mock.Anything).Return(nil)
 	var stored *Session
@@ -199,12 +199,12 @@ func TestIssueCLI(t *testing.T) {
 		Run(func(args mock.Arguments) { stored = args.Get(0).(*Session) }).
 		Return(nil)
 
-	token, err := m.IssueCLI("user-1", browser)
+	token, err := m.IssueAPI("user-1", browser)
 
 	require.NoError(t, err)
 	require.NotNil(t, stored)
 	assert.Equal(t, hash(token), stored.ID, "the store has the hash of the token")
-	assert.Equal(t, KindCLI, stored.Kind)
+	assert.Equal(t, KindAPI, stored.Kind)
 	assert.Equal(t, user.ID("user-1"), stored.UserID)
 	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }
