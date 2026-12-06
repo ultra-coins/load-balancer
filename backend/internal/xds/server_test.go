@@ -88,12 +88,17 @@ func (p *pki) issue(t *testing.T, name string, usage x509.ExtKeyUsage) tls.Certi
 	return cert
 }
 
-func freePort(t *testing.T) uint {
+// freePorts returns n distinct free ports.
+func freePorts(t *testing.T, n int) []uint {
 	t.Helper()
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	defer lis.Close()
-	return uint(lis.Addr().(*net.TCPAddr).Port)
+	ports := make([]uint, n)
+	for i := range ports {
+		lis, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		defer lis.Close()
+		ports[i] = uint(lis.Addr().(*net.TCPAddr).Port)
+	}
+	return ports
 }
 
 func TestRunHealthFollowsReady(t *testing.T) {
@@ -103,8 +108,8 @@ func TestRunHealthFollowsReady(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	conf := testConf
-	conf.Port = freePort(t)
-	conf.HealthPort = freePort(t)
+	ports := freePorts(t, 2)
+	conf.Port, conf.HealthPort = ports[0], ports[1]
 	conf.TLS = confTLS(p, "server")
 	ready := make(chan struct{})
 	go func() { _ = Run(ctx, conf, cache.NewSnapshotCache(false, ClusterHash{}, nil), ready) }()
@@ -136,8 +141,8 @@ func TestRunRequiresClientCertificateFromClientCA(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	conf := testConf
-	conf.Port = freePort(t)
-	conf.HealthPort = freePort(t)
+	ports := freePorts(t, 2)
+	conf.Port, conf.HealthPort = ports[0], ports[1]
 	conf.TLS = confTLS(p, "server")
 	go func() { _ = Run(ctx, conf, cache.NewSnapshotCache(false, ClusterHash{}, nil), make(chan struct{})) }()
 
@@ -170,4 +175,13 @@ func confTLS(p *pki, server string) conf.TLSConf {
 		KeyFile:      filepath.Join(p.dir, server+".key"),
 		ClientCAFile: filepath.Join(p.dir, "ca.crt"),
 	}
+}
+
+func TestRunFailsAtStartWhenTLSFilesAreMissing(t *testing.T) {
+	conf := testConf
+	conf.TLS = confTLS(&pki{dir: t.TempDir()}, "server")
+
+	err := Run(context.Background(), conf, cache.NewSnapshotCache(false, ClusterHash{}, nil), make(chan struct{}))
+
+	assert.Error(t, err)
 }

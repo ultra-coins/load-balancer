@@ -33,6 +33,7 @@ docker build --target xds backend
 
 | ターゲット | 内容 |
 | --- | --- |
+| `make certs` | xDS の mTLS 用の証明書を `certs/` に作る（初回の `docker compose up` の前に実行する） |
 | `make admin` / `make xds` | 該当サービスだけ再ビルドして再起動 |
 | `make test` | backend のテスト |
 | `make proto` | `backend/gen` を再生成 |

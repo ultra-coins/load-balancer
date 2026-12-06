@@ -1,9 +1,10 @@
 #!/bin/sh
 # Writes the CA and the xds server/envoy client certificates of the xDS mTLS to
-# certs/. Does nothing if certs/ca.crt exists.
+# certs/. Does nothing if all of them exist.
 set -eu
 dir="$(dirname "$0")/../certs"
-[ -f "$dir/ca.crt" ] && exit 0
+[ -f "$dir/ca.crt" ] && [ -f "$dir/xds.crt" ] && [ -f "$dir/envoy.crt" ] && exit 0
+rm -rf "$dir"
 mkdir -p "$dir"
 cd "$dir"
 

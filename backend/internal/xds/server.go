@@ -28,8 +28,12 @@ import (
 // gRPC health service in plaintext on c.HealthPort, until ctx is canceled or
 // serving fails. The health service reports SERVING once ready is closed.
 func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache, ready <-chan struct{}) error {
+	tlsConfig, err := mutualTLSConfig(c.TLS)
+	if err != nil {
+		return err
+	}
 	grpcServer := grpc.NewServer(
-		grpc.Creds(credentials.NewTLS(mutualTLSConfig(c.TLS))),
+		grpc.Creds(credentials.NewTLS(tlsConfig)),
 		grpc.MaxConcurrentStreams(c.GRPC.MaxConcurrentStreams),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
 			Time:    c.GRPC.KeepaliveTime,
@@ -67,6 +71,7 @@ func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache,
 
 	go func() {
 		<-ctx.Done()
+		healthServer.Shutdown()
 		grpcServer.GracefulStop()
 		healthGRPC.GracefulStop()
 	}()

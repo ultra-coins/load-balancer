@@ -48,12 +48,12 @@ data:
                   - name: client_cert
                     sds_config:
                       resource_api_version: V3
-                      path_config_source: { path: /etc/envoy/sds-client-cert.yaml, watched_directory: { path: /etc/envoy-tls } }
+                      path_config_source: { path: /etc/envoy/sds-client-cert.yaml }
                 validation_context_sds_secret_config:
                   name: xds_ca
                   sds_config:
                     resource_api_version: V3
-                    path_config_source: { path: /etc/envoy/sds-ca.yaml, watched_directory: { path: /etc/envoy-tls } }
+                    path_config_source: { path: /etc/envoy/sds-ca.yaml }
           typed_extension_protocol_options:
             envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
               "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
@@ -73,12 +73,14 @@ data:
         tls_certificate:
           certificate_chain: { filename: /etc/envoy-tls/tls.crt }
           private_key: { filename: /etc/envoy-tls/tls.key }
+      watched_directory: { path: /etc/envoy-tls }
   sds-ca.yaml: |
     resources:
       - "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
         name: xds_ca
         validation_context:
           trusted_ca: { filename: /etc/envoy-tls/ca.crt }
+      watched_directory: { path: /etc/envoy-tls }
           match_typed_subject_alt_names:
             - san_type: DNS
               matcher: { exact: load-balancer-xds.load-balancer.svc.cluster.local }
