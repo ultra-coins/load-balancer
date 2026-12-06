@@ -56,6 +56,15 @@ func (m *mockSessions) TakeAuth(s *session.Session, state string) (*session.Pend
 	return p, args.Bool(1), args.Error(2)
 }
 
+func (m *mockSessions) IssueCLI(userID user.ID, c session.Client) (string, error) {
+	args := m.Called(userID, c)
+	return args.String(0), args.Error(1)
+}
+
+func (m *mockSessions) CLITTL() time.Duration {
+	return m.Called().Get(0).(time.Duration)
+}
+
 func (m *mockSessions) TTL() time.Duration {
 	return m.Called().Get(0).(time.Duration)
 }

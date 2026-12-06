@@ -18,14 +18,15 @@ func clientOf(r *http.Request) session.Client {
 	return session.Client{IP: c.IP, UserAgent: c.UserAgent}
 }
 
-// find returns the live session for this browser, or nil.
+// find returns the live session for this browser, or nil. A CLI session
+// presented as a cookie is none.
 func (h *Handler) find(r *http.Request) (*session.Session, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, nil
 	}
 	s, err := h.sessions.Find(c.Value)
-	if errors.Is(err, session.ErrNotFound) {
+	if errors.Is(err, session.ErrNotFound) || (err == nil && s.Kind == session.KindCLI) {
 		return nil, nil
 	}
 	return s, err

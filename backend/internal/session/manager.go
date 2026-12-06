@@ -20,8 +20,18 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 	return &Manager{repo: repo, conf: c}
 }
 
-// TTL is the idle lifetime of a session and of its cookie.
-func (m *Manager) TTL() time.Duration { return m.conf.TTL }
+// TTL is the idle lifetime of a browser session and of its cookie.
+func (m *Manager) TTL() time.Duration { return m.ttl(KindBrowser) }
+
+// CLITTL is the idle lifetime of a CLI session.
+func (m *Manager) CLITTL() time.Duration { return m.ttl(KindCLI) }
+
+func (m *Manager) ttl(k Kind) time.Duration {
+	if k == KindCLI {
+		return m.conf.CLITTL
+	}
+	return m.conf.TTL
+}
 
 // Find returns the live session for cookieValue, or ErrNotFound. It changes
 // nothing.
@@ -39,7 +49,7 @@ func (m *Manager) Touch(s *Session, c Client) (changed *Client, err error) {
 		prev := s.Client
 		changed = &prev
 	}
-	expiresAt := time.Now().Add(m.conf.TTL)
+	expiresAt := time.Now().Add(m.ttl(s.Kind))
 	if err := m.repo.TouchSession(s.ID, expiresAt, c); err != nil {
 		return nil, err
 	}
@@ -53,7 +63,7 @@ func (m *Manager) Create(c Client) (*Session, string, error) {
 	m.sweep()
 	value := randomString()
 	now := time.Now()
-	s := &Session{ID: hash(value), Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
+	s := &Session{ID: hash(value), Kind: KindBrowser, Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
 	if err := m.repo.CreateSession(s); err != nil {
 		return nil, "", err
 	}
@@ -90,6 +100,7 @@ func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue st
 	now := time.Now()
 	s := &Session{
 		ID:        hash(value),
+		Kind:      KindBrowser,
 		UserID:    userID,
 		Client:    c,
 		ExpiresAt: now.Add(m.conf.TTL),
@@ -99,6 +110,26 @@ func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue st
 		return "", err
 	}
 	return value, nil
+}
+
+// IssueCLI stores a signed-in CLI session for the user and returns its bearer
+// token.
+func (m *Manager) IssueCLI(userID user.ID, c Client) (token string, err error) {
+	m.sweep()
+	token = randomString()
+	now := time.Now()
+	s := &Session{
+		ID:        hash(token),
+		Kind:      KindCLI,
+		UserID:    userID,
+		Client:    c,
+		ExpiresAt: now.Add(m.conf.CLITTL),
+		CreatedAt: now,
+	}
+	if err := m.repo.CreateSession(s); err != nil {
+		return "", err
+	}
+	return token, nil
 }
 
 // SignOut deletes the session.

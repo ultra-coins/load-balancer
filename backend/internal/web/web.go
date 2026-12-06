@@ -29,6 +29,8 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	r.Get("/login", httpx.Handle(a.Login))
 	r.Get("/callback", httpx.Handle(a.Callback))
 	r.Post("/logout", httpx.Handle(a.Logout))
+	r.Post("/cli/token", httpx.Handle(a.CLIToken))
+	r.Post("/cli/logout", httpx.Handle(a.CLILogout))
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)

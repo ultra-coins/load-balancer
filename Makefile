@@ -1,6 +1,16 @@
-.PHONY: certs admin xds proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
+.PHONY: build certs admin xds proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
 
 HOSTS_MARK = \# load-balancer
+
+# Build the binaries of cmd/ into bin/ to run them directly: make bin/lbctl
+BINARIES = admin xds lbctl
+
+build: $(addprefix bin/,$(BINARIES))
+
+bin/%: FORCE
+	cd backend && go build -o ../$@ ./cmd/$*
+
+FORCE:
 
 # Write the certificates of the xDS mTLS to certs/ unless they exist.
 certs:

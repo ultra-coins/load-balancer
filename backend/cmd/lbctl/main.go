@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -21,7 +22,7 @@ const usage = `usage: lbctl <command>
 
 commands:
   login    sign in with the device authorization grant
-  logout   forget the stored credentials
+  logout   end the session and forget the stored credentials
   whoami   show the signed-in user`
 
 func main() {
@@ -45,7 +46,7 @@ func run(ctx context.Context, args []string) error {
 	case "login":
 		return login(ctx, path, args[1:])
 	case "logout":
-		return cli.Remove(path)
+		return logout(ctx, path)
 	case "whoami":
 		return whoami(ctx, path)
 	default:
@@ -84,18 +85,26 @@ func login(ctx context.Context, path string, args []string) error {
 	return nil
 }
 
+func logout(ctx context.Context, path string) error {
+	creds, err := cli.Load(path)
+	if errors.Is(err, cli.ErrNotLoggedIn) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	revokeErr := creds.Revoke(ctx)
+	return errors.Join(revokeErr, cli.Remove(path))
+}
+
 func whoami(ctx context.Context, path string) error {
 	creds, err := cli.Load(path)
 	if err != nil {
 		return err
 	}
-	idToken, err := creds.BearerToken(ctx, path)
-	if err != nil {
-		return err
-	}
 
-	// An oauth2 client sends the ID token as Authorization: Bearer.
-	httpClient := oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: idToken}))
+	// An oauth2 client sends the token as Authorization: Bearer.
+	httpClient := oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: creds.Token}))
 	users := adminv1connect.NewUserServiceClient(
 		connect.NewClient(connecthttp.NewTransport(httpClient, creds.Server)))
 	me, err := users.GetMe(ctx, &adminv1.GetMeRequest{})

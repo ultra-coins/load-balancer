@@ -52,14 +52,14 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	}
 	id, err := h.verify(ctx, rawIDToken)
 	if err != nil {
-		return rejectionAsBadRequest(err)
+		return rejectionAs(http.StatusBadRequest, err)
 	}
 	if id.Nonce != pending.Nonce {
 		return httpx.Errorf(http.StatusBadRequest, "nonce does not match the request that started this login")
 	}
 	userID, err := identity.UserID(h.users, id)
 	if err != nil {
-		return rejectionAsBadRequest(err)
+		return rejectionAs(http.StatusBadRequest, err)
 	}
 
 	cl := clientOf(r)
@@ -74,10 +74,11 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// rejectionAsBadRequest answers a rejection as a 400 and passes any other error on.
-func rejectionAsBadRequest(err error) error {
+// rejectionAs answers an ID token rejection with status and passes any other
+// error on.
+func rejectionAs(status int, err error) error {
 	if r, ok := errors.AsType[identity.Rejection](err); ok {
-		return httpx.Errorf(http.StatusBadRequest, "%s", string(r))
+		return httpx.Errorf(status, "%s", string(r))
 	}
 	return err
 }

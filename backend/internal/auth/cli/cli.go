@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -29,23 +31,26 @@ func RequireHTTPS(rawURL string) error {
 // ErrNotLoggedIn is returned when there are no stored credentials.
 var ErrNotLoggedIn = errors.New("not logged in; run `lbctl login`")
 
-// Credentials are what a login leaves on disk.
+// Credentials are what a login leaves on disk: the bearer token of the CLI
+// session admin issued.
 type Credentials struct {
-	Server   string       `json:"server"`
-	Issuer   string       `json:"issuer"`
-	ClientID string       `json:"client_id"`
-	Token    oauth2.Token `json:"token"`
-	IDToken  string       `json:"id_token"`
+	Server string `json:"server"`
+	Token  string `json:"token"`
 }
 
-// Login runs the device authorization grant against issuer. It tells the user
-// where to enter the code on out, and returns once they have approved it.
+// Login runs the device authorization grant against issuer and exchanges the
+// ID token it yields at server for a CLI session. It tells the user where to
+// enter the code on out, and returns once they have approved it.
 func Login(ctx context.Context, out io.Writer, server, issuer, clientID string) (*Credentials, error) {
 	provider, err := oidc.NewProvider(ctx, issuer)
 	if err != nil {
 		return nil, fmt.Errorf("discovering provider: %w", err)
 	}
-	cfg := oauth2Config(provider.Endpoint(), clientID)
+	cfg := oauth2.Config{
+		ClientID: clientID,
+		Endpoint: provider.Endpoint(),
+		Scopes:   []string{oidc.ScopeOpenID, oidc.ScopeEmail},
+	}
 	if cfg.Endpoint.DeviceAuthURL == "" {
 		return nil, errors.New("the provider does not support the device authorization grant")
 	}
@@ -63,49 +68,52 @@ func Login(ctx context.Context, out io.Writer, server, issuer, clientID string) 
 	if err != nil {
 		return nil, fmt.Errorf("waiting for approval: %w", err)
 	}
-	return newCredentials(server, issuer, clientID, tok)
-}
-
-// BearerToken returns the ID token to send to the server, refreshing the
-// credentials first if it has expired. It saves refreshed credentials to path.
-func (c *Credentials) BearerToken(ctx context.Context, path string) (string, error) {
-	if c.Token.Valid() {
-		return c.IDToken, nil
-	}
-	provider, err := oidc.NewProvider(ctx, c.Issuer)
-	if err != nil {
-		return "", fmt.Errorf("discovering provider: %w", err)
-	}
-	cfg := oauth2Config(provider.Endpoint(), c.ClientID)
-	tok, err := cfg.TokenSource(ctx, &c.Token).Token()
-	if err != nil {
-		return "", fmt.Errorf("refreshing token (run `lbctl login` again): %w", err)
-	}
-	fresh, err := newCredentials(c.Server, c.Issuer, c.ClientID, tok)
-	if err != nil {
-		return "", err
-	}
-	*c = *fresh
-	if err := c.Save(path); err != nil {
-		return "", err
-	}
-	return c.IDToken, nil
-}
-
-func oauth2Config(endpoint oauth2.Endpoint, clientID string) oauth2.Config {
-	return oauth2.Config{
-		ClientID: clientID,
-		Endpoint: endpoint,
-		Scopes:   []string{oidc.ScopeOpenID, oidc.ScopeEmail, oidc.ScopeOfflineAccess},
-	}
-}
-
-func newCredentials(server, issuer, clientID string, tok *oauth2.Token) (*Credentials, error) {
-	rawIDToken, _ := tok.Extra("id_token").(string)
-	if rawIDToken == "" {
+	idToken, _ := tok.Extra("id_token").(string)
+	if idToken == "" {
 		return nil, errors.New("no id_token in token response")
 	}
-	return &Credentials{Server: server, Issuer: issuer, ClientID: clientID, Token: *tok, IDToken: rawIDToken}, nil
+	return exchange(ctx, server, idToken)
+}
+
+// exchange trades the ID token for a CLI session at server.
+func exchange(ctx context.Context, server, idToken string) (*Credentials, error) {
+	resp, err := post(ctx, server, "/cli/token", idToken)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("exchanging id_token: %s", resp.Status)
+	}
+	var body struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Token == "" {
+		return nil, errors.New("exchanging id_token: no token in response")
+	}
+	return &Credentials{Server: server, Token: body.Token}, nil
+}
+
+// Revoke ends the CLI session at the server.
+func (c *Credentials) Revoke(ctx context.Context) error {
+	resp, err := post(ctx, c.Server, "/cli/logout", c.Token)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("revoking the session: %s", resp.Status)
+	}
+	return nil
+}
+
+func post(ctx context.Context, server, path, bearer string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(server, "/")+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	return http.DefaultClient.Do(req)
 }
 
 // DefaultPath is where credentials are kept.

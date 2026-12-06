@@ -9,7 +9,7 @@ import (
 
 	"connectrpc.com/authn"
 	"connectrpc.com/connect"
-	"github.com/appare45/load-balancer/internal/auth/identity"
+	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
@@ -29,7 +29,7 @@ func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 // signed-in session, which it extends.
 func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error) {
 	if raw, ok := authn.BearerToken(r); ok {
-		return h.authenticateBearer(ctx, r, raw)
+		return h.authenticateBearer(r, raw)
 	}
 	sess, err := h.find(r)
 	if err != nil {
@@ -58,26 +58,23 @@ func unauthenticated(challenge, format string, args ...any) error {
 	return err
 }
 
-// authenticateBearer returns the Principal of the CLI ID token raw.
-func (h *Handler) authenticateBearer(ctx context.Context, r *http.Request, raw string) (any, error) {
-	id, err := h.verify(ctx, raw)
+// authenticateBearer returns the Principal of the signed-in CLI session that
+// token names, which it extends.
+func (h *Handler) authenticateBearer(r *http.Request, token string) (any, error) {
+	sess, err := h.sessions.Find(token)
+	if errors.Is(err, session.ErrNotFound) {
+		return nil, unauthenticated(challengeInvalidToken, "invalid token")
+	}
 	if err != nil {
-		return nil, bearerError(r, err)
+		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}
-	userID, err := identity.UserID(h.users, id)
-	if err != nil {
-		return nil, bearerError(r, err)
+	if sess.Kind != session.KindCLI || !sess.SignedIn() {
+		return nil, unauthenticated(challengeInvalidToken, "invalid token")
 	}
-	return &Principal{UserID: userID}, nil
-}
-
-// bearerError answers a rejected token as unauthenticated and any other error
-// as internal.
-func bearerError(r *http.Request, err error) error {
-	if rej, ok := errors.AsType[identity.Rejection](err); ok {
-		return unauthenticated(challengeInvalidToken, "%s", string(rej))
+	if err := h.touch(r, sess); err != nil {
+		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
-	return internalError(r, err)
+	return &Principal{UserID: sess.UserID}, nil
 }
 
 // internalError logs err and returns an internal error that does not tell the

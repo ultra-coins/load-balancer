@@ -22,6 +22,8 @@ type sessionManager interface {
 	Create(c session.Client) (*session.Session, string, error)
 	SignIn(old *session.Session, userID user.ID, c session.Client) (cookieValue string, err error)
 	SignOut(s *session.Session) error
+	IssueCLI(userID user.ID, c session.Client) (token string, err error)
+	CLITTL() time.Duration
 	StartAuth(s *session.Session) (*session.PendingAuth, error)
 	TakeAuth(s *session.Session, state string) (*session.PendingAuth, bool, error)
 	TTL() time.Duration
@@ -31,7 +33,7 @@ type Handler struct {
 	sessions sessionManager
 	users    user.Repository
 	oauth2   oauth2.Config
-	// verify checks the ID tokens of browser logins and of CLI bearer tokens.
+	// verify checks the ID tokens of browser logins and of CLI token requests.
 	verify identity.Verifier
 	secure bool
 }

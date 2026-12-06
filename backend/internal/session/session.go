@@ -12,9 +12,22 @@ import (
 // ErrNotFound is returned by a Repository for a missing or expired session.
 var ErrNotFound = errors.New("session not found")
 
-// Session is one browser's state. ID is the SHA-256 of the cookie value.
+// Kind is what a session is held by, and so how it is presented.
+type Kind string
+
+const (
+	// KindBrowser is a session a browser presents as a cookie.
+	KindBrowser Kind = "browser"
+	// KindCLI is a session the CLI presents as a bearer token.
+	KindCLI Kind = "cli"
+)
+
+// Session is one client's state. ID is the SHA-256 of the cookie value or
+// bearer token.
 type Session struct {
 	ID string `gorm:"primaryKey"`
+
+	Kind Kind `gorm:"not null;default:browser"`
 
 	// UserID is the user who completed a sign-in in this session; empty before.
 	UserID user.ID `gorm:"type:uuid;default:null"`
@@ -32,7 +45,7 @@ type Client struct {
 	UserAgent string
 }
 
-// SignedIn reports whether this browser has completed a sign-in.
+// SignedIn reports whether this session has completed a sign-in.
 func (s *Session) SignedIn() bool { return s.UserID != "" }
 
 // PendingAuth is an authorization that has been started and not yet completed.
