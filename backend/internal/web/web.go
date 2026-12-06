@@ -48,8 +48,14 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	slog.Info("starting server", "addr", addr)
-	if err := http.ListenAndServe(addr, r); err != nil {
-		return err
-	}
-	return nil
+	return newServer(addr, r).ListenAndServe()
+}
+
+// newServer returns a server for handler that takes gRPC: HTTP/2 without TLS,
+// as TLS ends in front of it, besides HTTP/1.1.
+func newServer(addr string, handler http.Handler) *http.Server {
+	var p http.Protocols
+	p.SetHTTP1(true)
+	p.SetUnencryptedHTTP2(true)
+	return &http.Server{Addr: addr, Handler: handler, Protocols: &p}
 }

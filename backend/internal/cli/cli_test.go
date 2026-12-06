@@ -28,6 +28,8 @@ type fakeAdmin struct {
 	token   string
 	err     error
 	bearers []string
+	// protos is the HTTP version and content type of each request.
+	protos  []string
 	deleted int
 }
 
@@ -58,12 +60,18 @@ func serveAdmin(t *testing.T, f *fakeAdmin) string {
 	adminv1connect.RegisterCLISessionServiceHandler(server, sessionService{f})
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a := r.Header.Get("Authorization"); a != "" {
 			f.bearers = append(f.bearers, a)
 		}
+		f.protos = append(f.protos, r.Proto+" "+r.Header.Get("Content-Type"))
 		mux.ServeHTTP(w, r)
 	}))
+	var p http.Protocols
+	p.SetHTTP1(true)
+	p.SetUnencryptedHTTP2(true)
+	srv.Config.Protocols = &p
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return srv.URL
 }
@@ -77,6 +85,7 @@ func TestExchange(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, &Credentials{Server: url, Token: "cli-token"}, creds)
+		assert.Equal(t, []string{"HTTP/2.0 application/grpc"}, f.protos, "gRPC over HTTP/2 without TLS")
 	})
 
 	t.Run("a refusal is an error", func(t *testing.T) {

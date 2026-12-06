@@ -112,6 +112,8 @@ spec:
   ports:
     - port: 80
       targetPort: 4000
+      # gRPC(lbctl)は HTTP/2 が要る。TLS は envoy-gateway で終端されるので、admin へは暗号化なしの HTTP/2 で届ける
+      appProtocol: kubernetes.io/h2c
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

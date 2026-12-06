@@ -10,7 +10,6 @@ import (
 	"os/signal"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
@@ -103,7 +102,7 @@ func whoami(ctx context.Context, path string) error {
 	}
 
 	users := adminv1connect.NewUserServiceClient(
-		connect.NewClient(connecthttp.NewTransport(creds.HTTPClient(ctx), creds.Server)))
+		connect.NewClient(creds.Transport()))
 	me, err := users.GetMe(ctx, &adminv1.GetMeRequest{})
 	if err != nil {
 		return err

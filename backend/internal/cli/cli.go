@@ -81,7 +81,7 @@ func Login(ctx context.Context, out io.Writer, server, issuer, clientID string) 
 
 // exchange trades the ID token for a CLI session at server.
 func exchange(ctx context.Context, server, idToken string) (*Credentials, error) {
-	login := adminv1connect.NewCLILoginServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, server)))
+	login := adminv1connect.NewCLILoginServiceClient(connect.NewClient(transport(&http.Client{Transport: h2Transport()}, server)))
 	resp, err := login.CreateCLISession(ctx, &adminv1.CreateCLISessionRequest{IdToken: idToken})
 	if err != nil {
 		return nil, fmt.Errorf("exchanging id_token: %w", err)
@@ -91,17 +91,35 @@ func exchange(ctx context.Context, server, idToken string) (*Credentials, error)
 
 // Revoke ends the CLI session at the server.
 func (c *Credentials) Revoke(ctx context.Context) error {
-	sessions := adminv1connect.NewCLISessionServiceClient(connect.NewClient(connecthttp.NewTransport(c.HTTPClient(ctx), c.Server)))
+	sessions := adminv1connect.NewCLISessionServiceClient(connect.NewClient(c.Transport()))
 	if _, err := sessions.DeleteCLISession(ctx, &adminv1.DeleteCLISessionRequest{}); err != nil {
 		return fmt.Errorf("revoking the session: %w", err)
 	}
 	return nil
 }
 
-// HTTPClient returns a client that sends the CLI session token as
-// Authorization: Bearer.
-func (c *Credentials) HTTPClient(ctx context.Context) *http.Client {
-	return oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: c.Token}))
+// Transport returns the gRPC transport to admin that sends the CLI session
+// token as Authorization: Bearer.
+func (c *Credentials) Transport() connect.Transport {
+	base := &oauth2.Transport{
+		Source: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: c.Token}),
+		Base:   h2Transport(),
+	}
+	return transport(&http.Client{Transport: base}, c.Server)
+}
+
+// transport speaks gRPC to server over httpClient.
+func transport(httpClient *http.Client, server string) connect.Transport {
+	return connecthttp.NewTransport(httpClient, server, connecthttp.WithGRPC())
+}
+
+// h2Transport is HTTP/2 for https URLs and, as gRPC needs HTTP/2, for http URLs
+// too, without TLS.
+func h2Transport() *http.Transport {
+	var p http.Protocols
+	p.SetHTTP2(true)
+	p.SetUnencryptedHTTP2(true)
+	return &http.Transport{Protocols: &p}
 }
 
 // DefaultPath is where credentials are kept.
