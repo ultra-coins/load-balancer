@@ -3,6 +3,8 @@ package session
 import (
 	"time"
 
+	"golang.org/x/oauth2"
+
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/user"
 )
@@ -63,11 +65,10 @@ func (m *Manager) Create(c Client) (*Session, string, error) {
 // been deleted.
 func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 	p := &PendingAuth{
-		State:     randomString(),
-		SessionID: s.ID,
-		Nonce:     randomString(),
-		// 32 random bytes, base64url: a PKCE verifier (RFC 7636).
-		CodeVerifier: randomString(),
+		State:        randomString(),
+		SessionID:    s.ID,
+		Nonce:        randomString(),
+		CodeVerifier: oauth2.GenerateVerifier(),
 		CreatedAt:    time.Now(),
 	}
 	if err := m.repo.CreatePending(p); err != nil {

@@ -10,6 +10,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/appare45/load-balancer/internal/conf"
+	"github.com/appare45/load-balancer/internal/identity"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
 )
@@ -31,7 +32,7 @@ type Handler struct {
 	users    user.Repository
 	oauth2   oauth2.Config
 	// verify checks the ID tokens of browser logins and of CLI bearer tokens.
-	verify verifyFunc
+	verify identity.Verifier
 	secure bool
 }
 
@@ -50,7 +51,7 @@ func New(ctx context.Context, c conf.Conf, sessions *session.Manager, users user
 			Endpoint:    provider.Endpoint(),
 			Scopes:      []string{oidc.ScopeOpenID, oidc.ScopeEmail},
 		},
-		verify: verifyWith(provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID})),
+		verify: identity.NewVerifier(provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID})),
 		secure: c.Secure(),
 	}, nil
 }

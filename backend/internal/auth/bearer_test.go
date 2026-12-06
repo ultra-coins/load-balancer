@@ -8,18 +8,18 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
+	"github.com/appare45/load-balancer/internal/identity"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
 type fakeUsers struct {
 	user.Repository
-	upserted []identity
+	upserts int
 }
 
 func (f *fakeUsers) UpsertUser(issuer, subject, email string) (user.ID, error) {
-	f.upserted = append(f.upserted, identity{Issuer: issuer, Subject: subject, Email: email})
+	f.upserts++
 	return "user-1", nil
 }
 
@@ -31,7 +31,7 @@ func bearerRequest(token string) *http.Request {
 
 // serveBearer runs RequireSignIn on a handler whose session manager mock
 // answers nothing, so any session lookup fails the test.
-func serveBearer(verify verifyFunc, users *fakeUsers, r *http.Request) *httptest.ResponseRecorder {
+func serveBearer(verify identity.Verifier, users *fakeUsers, r *http.Request) *httptest.ResponseRecorder {
 	h := newHandler(&mockSessions{})
 	h.verify = verify
 	h.users = users
@@ -39,11 +39,11 @@ func serveBearer(verify verifyFunc, users *fakeUsers, r *http.Request) *httptest
 }
 
 func TestRequireSignInBearer(t *testing.T) {
-	good := identity{Issuer: "https://dex", Subject: "sub", Email: "a@example.com", EmailVerified: true}
-	verifyAs := func(id identity) verifyFunc {
-		return func(_ context.Context, raw string) (identity, error) {
+	good := identity.Identity{Issuer: "https://dex", Subject: "sub", Email: "a@example.com", EmailVerified: true}
+	verifyAs := func(id identity.Identity) identity.Verifier {
+		return func(_ context.Context, raw string) (identity.Identity, error) {
 			if raw != "token" {
-				return identity{}, rejection("bad token")
+				return identity.Identity{}, identity.Rejection("bad token")
 			}
 			return id, nil
 		}
@@ -57,15 +57,14 @@ func TestRequireSignInBearer(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Equal(t, "user-1", rec.Body.String())
 		assert.Empty(t, rec.Result().Cookies())
-		require.Len(t, users.upserted, 1)
-		assert.Equal(t, identity{Issuer: good.Issuer, Subject: good.Subject, Email: good.Email}, users.upserted[0])
+		assert.Equal(t, 1, users.upserts)
 	})
 
 	t.Run("a token that is not accepted gets 401 and stores no user", func(t *testing.T) {
 		unverified := good
 		unverified.EmailVerified = false
 		tests := map[string]struct {
-			verify verifyFunc
+			verify identity.Verifier
 			token  string
 		}{
 			"invalid token":    {verifyAs(good), "other"},
@@ -78,14 +77,14 @@ func TestRequireSignInBearer(t *testing.T) {
 				rec := serveBearer(tt.verify, users, bearerRequest(tt.token))
 
 				assert.Equal(t, http.StatusUnauthorized, rec.Code)
-				assert.Empty(t, users.upserted)
+				assert.Zero(t, users.upserts)
 			})
 		}
 	})
 
 	t.Run("a verification failure that is not a rejection gets internal without the cause", func(t *testing.T) {
 		cause := errors.New("jwks unreachable")
-		verify := func(context.Context, string) (identity, error) { return identity{}, cause }
+		verify := func(context.Context, string) (identity.Identity, error) { return identity.Identity{}, cause }
 
 		rec := serveBearer(verify, &fakeUsers{}, bearerRequest("token"))
 

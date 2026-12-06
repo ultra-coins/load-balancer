@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"connectrpc.com/authn"
 	"connectrpc.com/connect"
+	"github.com/appare45/load-balancer/internal/identity"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
@@ -28,7 +28,7 @@ func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 // authenticate returns the Principal of the bearer token of r, or else of its
 // signed-in session, which it extends.
 func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error) {
-	if raw, ok := bearerToken(r); ok {
+	if raw, ok := authn.BearerToken(r); ok {
 		return h.authenticateBearer(ctx, r, raw)
 	}
 	sess, err := h.find(r)
@@ -44,20 +44,13 @@ func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error
 	return &Principal{UserID: sess.UserID}, nil
 }
 
-// bearerToken returns the token of an Authorization: Bearer header.
-func bearerToken(r *http.Request) (string, bool) {
-	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
-	token = strings.TrimSpace(token)
-	return token, ok && strings.EqualFold(scheme, "Bearer") && token != ""
-}
-
 // authenticateBearer returns the Principal of the CLI ID token raw.
 func (h *Handler) authenticateBearer(ctx context.Context, r *http.Request, raw string) (any, error) {
 	id, err := h.verify(ctx, raw)
 	if err != nil {
 		return nil, bearerError(r, err)
 	}
-	userID, err := h.userOf(id)
+	userID, err := identity.UserID(h.users, id)
 	if err != nil {
 		return nil, bearerError(r, err)
 	}
@@ -67,7 +60,7 @@ func (h *Handler) authenticateBearer(ctx context.Context, r *http.Request, raw s
 // bearerError answers a rejected token as unauthenticated and any other error
 // as internal.
 func bearerError(r *http.Request, err error) error {
-	if rej, ok := errors.AsType[rejection](err); ok {
+	if rej, ok := errors.AsType[identity.Rejection](err); ok {
 		return authn.Errorf("%s", string(rej))
 	}
 	return internalError(r, err)

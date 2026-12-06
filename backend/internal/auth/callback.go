@@ -9,6 +9,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/appare45/load-balancer/internal/httpx"
+	"github.com/appare45/load-balancer/internal/identity"
 )
 
 // Callback finishes an authorization this browser started.
@@ -51,14 +52,14 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	}
 	id, err := h.verify(ctx, rawIDToken)
 	if err != nil {
-		return badRequest(err)
+		return rejectionAsBadRequest(err)
 	}
 	if id.Nonce != pending.Nonce {
 		return httpx.Errorf(http.StatusBadRequest, "nonce does not match the request that started this login")
 	}
-	userID, err := h.userOf(id)
+	userID, err := identity.UserID(h.users, id)
 	if err != nil {
-		return badRequest(err)
+		return rejectionAsBadRequest(err)
 	}
 
 	cl := clientOf(r)
@@ -73,9 +74,9 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// badRequest answers a rejection as a 400 and passes any other error on.
-func badRequest(err error) error {
-	if r, ok := errors.AsType[rejection](err); ok {
+// rejectionAsBadRequest answers a rejection as a 400 and passes any other error on.
+func rejectionAsBadRequest(err error) error {
+	if r, ok := errors.AsType[identity.Rejection](err); ok {
 		return httpx.Errorf(http.StatusBadRequest, "%s", string(r))
 	}
 	return err
