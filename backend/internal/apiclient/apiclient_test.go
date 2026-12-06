@@ -110,8 +110,15 @@ func TestDeleteSession(t *testing.T) {
 		assert.Equal(t, 1, f.deleted)
 	})
 
-	t.Run("a refusal is an error", func(t *testing.T) {
+	t.Run("a session that is already gone is ended", func(t *testing.T) {
 		f := &fakeAdmin{err: connect.NewError(connect.CodeUnauthenticated, "invalid token")}
+		url := serveAdmin(t, f)
+
+		assert.NoError(t, DeleteSession(context.Background(), url, "api-token"))
+	})
+
+	t.Run("any other refusal is an error", func(t *testing.T) {
+		f := &fakeAdmin{err: connect.NewError(connect.CodeInternal, "internal error")}
 		url := serveAdmin(t, f)
 
 		assert.Error(t, DeleteSession(context.Background(), url, "api-token"))

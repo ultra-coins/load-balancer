@@ -79,10 +79,19 @@ func login(ctx context.Context, path string, args []string) error {
 		}
 	}
 
-	creds, err := cli.Login(ctx, os.Stderr, *server, *issuer, *clientID)
+	if _, err := cli.Load(path); err == nil {
+		return errors.New("already logged in; run `lbctl logout` first")
+	}
+
+	idToken, err := cli.Login(ctx, os.Stderr, *issuer, *clientID)
 	if err != nil {
 		return err
 	}
+	token, err := apiclient.CreateSession(ctx, *server, idToken)
+	if err != nil {
+		return err
+	}
+	creds := &cli.Credentials{Server: *server, Token: token}
 	inFile, err := creds.Save(path)
 	if err != nil {
 		return err

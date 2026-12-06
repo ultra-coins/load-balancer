@@ -36,10 +36,12 @@ func CreateSession(ctx context.Context, server, idToken string) (token string, e
 	return resp.Token, nil
 }
 
-// DeleteSession ends the API session that token names at server.
+// DeleteSession ends the API session that token names at server. A session
+// that is already gone is ended.
 func DeleteSession(ctx context.Context, server, token string) error {
 	sessions := adminv1connect.NewAPISessionServiceClient(connect.NewClient(NewTransport(server, token)))
-	if _, err := sessions.DeleteAPISession(ctx, &adminv1.DeleteAPISessionRequest{}); err != nil {
+	_, err := sessions.DeleteAPISession(ctx, &adminv1.DeleteAPISessionRequest{})
+	if err != nil && connect.CodeOf(err) != connect.CodeUnauthenticated {
 		return fmt.Errorf("revoking the session: %w", err)
 	}
 	return nil
@@ -60,10 +62,13 @@ func transport(httpClient *http.Client, server string) connect.Transport {
 	return connecthttp.NewTransport(httpClient, server, connecthttp.WithGRPC())
 }
 
-// h2Transport speaks HTTP/2, with TLS for https URLs and without for http URLs.
+// h2Transport is the default transport speaking HTTP/2, with TLS for https
+// URLs and without for http URLs.
 func h2Transport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
 	var p http.Protocols
 	p.SetHTTP2(true)
 	p.SetUnencryptedHTTP2(true)
-	return &http.Transport{Protocols: &p}
+	t.Protocols = &p
+	return t
 }

@@ -25,7 +25,7 @@ const keyringTimeout = 60 * time.Second
 // ErrNotLoggedIn is returned when there are no stored credentials.
 var ErrNotLoggedIn = errors.New("not logged in; run `" + commandName + " login`")
 
-// Credentials are what a login leaves: the bearer token of the CLI session
+// Credentials are what a login leaves: the bearer token of the API session
 // admin issued.
 type Credentials struct {
 	Server string `json:"server"`
