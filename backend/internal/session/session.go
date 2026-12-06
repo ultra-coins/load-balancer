@@ -12,9 +12,23 @@ import (
 // ErrNotFound is returned by a Repository for a missing or expired session.
 var ErrNotFound = errors.New("session not found")
 
-// Session is one browser's state. ID is the SHA-256 of the cookie value.
+// Scheme is how a session is presented to authenticate a request.
+type Scheme string
+
+const (
+	// SchemeCookie is a session presented as a cookie, as browsers do.
+	SchemeCookie Scheme = "cookie"
+	// SchemeBearer is a session presented as a bearer token, as the CLI and
+	// other API clients do.
+	SchemeBearer Scheme = "bearer"
+)
+
+// Session is one client's state. ID is the SHA-256 of the cookie value or
+// bearer token.
 type Session struct {
 	ID string `gorm:"primaryKey"`
+
+	Scheme Scheme `gorm:"not null;default:cookie"`
 
 	// UserID is the user who completed a sign-in in this session; empty before.
 	UserID user.ID `gorm:"type:uuid;default:null"`
@@ -32,7 +46,7 @@ type Client struct {
 	UserAgent string
 }
 
-// SignedIn reports whether this browser has completed a sign-in.
+// SignedIn reports whether this session has completed a sign-in.
 func (s *Session) SignedIn() bool { return s.UserID != "" }
 
 // PendingAuth is an authorization that has been started and not yet completed.

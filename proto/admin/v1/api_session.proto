@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+
+message CreateAPISessionRequest {
+  // id_token is the ID token the client got from the OpenID provider.
+  string id_token = 1;
+}
+
+message CreateAPISessionResponse {
+  // token is the bearer token of the new API session.
+  string token = 1;
+}
+
+message DeleteAPISessionRequest {}
+
+message DeleteAPISessionResponse {}
+
+// APILoginService signs in a client that is not a browser, such as the CLI. It
+// needs no sign-in.
+service APILoginService {
+  // CreateAPISession trades an ID token for an API session.
+  rpc CreateAPISession(CreateAPISessionRequest) returns (CreateAPISessionResponse);
+}
+
+// APISessionService manages the API session of the request.
+service APISessionService {
+  // DeleteAPISession ends the API session that the request's bearer token names.
+  rpc DeleteAPISession(DeleteAPISessionRequest) returns (DeleteAPISessionResponse);
+}

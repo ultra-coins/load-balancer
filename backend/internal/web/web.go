@@ -30,9 +30,13 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	r.Get("/callback", httpx.Handle(a.Callback))
 	r.Post("/logout", httpx.Handle(a.Logout))
 
+	loginServer := connect.NewServer(hideInternalErrors())
+	adminv1connect.RegisterAPILoginServiceHandler(loginServer, apiLoginService{auth: a})
+	connecthttp.Mount(r, loginServer)
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
 		server := connect.NewServer(hideInternalErrors())
+		adminv1connect.RegisterAPISessionServiceHandler(server, apiSessionService{auth: a})
 		adminv1connect.RegisterUserServiceHandler(server, userService{auth: a})
 		adminv1connect.RegisterTargetServiceHandler(server, targetService{targets: targets})
 		adminv1connect.RegisterDomainServiceHandler(server, domainService{domains: domains})
@@ -41,8 +45,14 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	})
 	addr := fmt.Sprintf(":%d", c.Port)
 	slog.Info("starting server", "addr", addr)
-	if err := http.ListenAndServe(addr, r); err != nil {
-		return err
-	}
-	return nil
+	return newServer(addr, r).ListenAndServe()
+}
+
+// newServer returns a server for handler that takes HTTP/1.1 and HTTP/2
+// without TLS.
+func newServer(addr string, handler http.Handler) *http.Server {
+	var p http.Protocols
+	p.SetHTTP1(true)
+	p.SetUnencryptedHTTP2(true)
+	return &http.Server{Addr: addr, Handler: handler, Protocols: &p}
 }

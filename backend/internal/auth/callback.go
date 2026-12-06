@@ -1,18 +1,20 @@
 package auth
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 
 	"golang.org/x/oauth2"
 
+	"github.com/appare45/load-balancer/internal/auth/identity"
 	"github.com/appare45/load-balancer/internal/httpx"
 )
 
 // Callback finishes an authorization this browser started.
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.find(r)
+	sess, err := h.findCookieSession(r)
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
 	}
@@ -48,31 +50,16 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 	if rawIDToken == "" {
 		return httpx.Errorf(http.StatusBadRequest, "no id_token in token response")
 	}
-	idToken, err := h.verifier.Verify(ctx, rawIDToken)
+	id, err := h.verify(ctx, rawIDToken)
 	if err != nil {
-		return httpx.Errorf(http.StatusBadRequest, "verifying id_token: %v", err)
+		return rejectionAs(http.StatusBadRequest, err)
 	}
-	if idToken.Nonce != pending.Nonce {
+	if id.Nonce != pending.Nonce {
 		return httpx.Errorf(http.StatusBadRequest, "nonce does not match the request that started this login")
 	}
-
-	var claims struct {
-		Email         string `json:"email"`
-		EmailVerified bool   `json:"email_verified"`
-	}
-	if err := idToken.Claims(&claims); err != nil {
-		return httpx.Errorf(http.StatusBadRequest, "reading claims: %v", err)
-	}
-
-	if claims.Email == "" {
-		return httpx.Errorf(http.StatusBadRequest, "no email in id_token")
-	}
-	if !claims.EmailVerified {
-		return httpx.Errorf(http.StatusBadRequest, "email in id_token is not verified")
-	}
-	userID, err := h.users.UpsertUser(idToken.Issuer, idToken.Subject, claims.Email)
+	userID, err := identity.UserID(h.users, id)
 	if err != nil {
-		return fmt.Errorf("saving user: %w", err)
+		return rejectionAs(http.StatusBadRequest, err)
 	}
 
 	cl := clientOf(r)
@@ -85,4 +72,13 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) error {
 
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 	return nil
+}
+
+// rejectionAs answers an ID token rejection with status and passes any other
+// error on.
+func rejectionAs(status int, err error) error {
+	if r, ok := errors.AsType[identity.Rejection](err); ok {
+		return httpx.Errorf(status, "%s", string(r))
+	}
+	return err
 }

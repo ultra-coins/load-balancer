@@ -9,6 +9,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
+	"github.com/appare45/load-balancer/internal/auth/identity"
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
@@ -16,11 +17,12 @@ import (
 
 // sessionManager is the part of session.Manager that Handler uses.
 type sessionManager interface {
-	Find(cookieValue string) (*session.Session, error)
+	Find(value string, scheme session.Scheme) (*session.Session, error)
 	Touch(s *session.Session, c session.Client) (changed *session.Client, err error)
 	Create(c session.Client) (*session.Session, string, error)
 	SignIn(old *session.Session, userID user.ID, c session.Client) (cookieValue string, err error)
-	SignOut(s *session.Session) error
+	SignOut(id string) error
+	IssueBearer(userID user.ID, c session.Client) (token string, err error)
 	StartAuth(s *session.Session) (*session.PendingAuth, error)
 	TakeAuth(s *session.Session, state string) (*session.PendingAuth, bool, error)
 	TTL() time.Duration
@@ -30,8 +32,9 @@ type Handler struct {
 	sessions sessionManager
 	users    user.Repository
 	oauth2   oauth2.Config
-	verifier *oidc.IDTokenVerifier
-	secure   bool
+	// verify checks the ID tokens of browser logins and of API session requests.
+	verify identity.Verifier
+	secure bool
 }
 
 // New discovers the provider and returns a handler for its login flow.
@@ -44,13 +47,12 @@ func New(ctx context.Context, c conf.Conf, sessions *session.Manager, users user
 		sessions: sessions,
 		users:    users,
 		oauth2: oauth2.Config{
-			ClientID:     c.OIDC.ClientID,
-			ClientSecret: c.OIDC.ClientSecret,
-			RedirectURL:  c.RedirectURL(),
-			Endpoint:     provider.Endpoint(),
-			Scopes:       []string{oidc.ScopeOpenID, oidc.ScopeEmail},
+			ClientID:    c.OIDC.ClientID,
+			RedirectURL: c.RedirectURL(),
+			Endpoint:    provider.Endpoint(),
+			Scopes:      []string{oidc.ScopeOpenID, oidc.ScopeEmail},
 		},
-		verifier: provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID}),
-		secure:   c.Secure(),
+		verify: identity.NewVerifier(provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID})),
+		secure: c.Secure(),
 	}, nil
 }

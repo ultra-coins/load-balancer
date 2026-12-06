@@ -39,7 +39,7 @@ func TestFind(t *testing.T) {
 	t.Run("without a cookie there is no session, and the store is not asked", func(t *testing.T) {
 		m, _ := newManager()
 
-		s, err := m.Find("")
+		s, err := m.Find("", SchemeCookie)
 
 		assert.ErrorIs(t, err, ErrNotFound)
 		assert.Nil(t, s)
@@ -47,21 +47,31 @@ func TestFind(t *testing.T) {
 
 	t.Run("looks the session up by the hash of the cookie, never the cookie", func(t *testing.T) {
 		m, repo := newManager()
-		found := &Session{ID: hash("cookie")}
+		found := &Session{ID: hash("cookie"), Scheme: SchemeCookie}
 		repo.On("FindSession", hash("cookie"), mock.Anything).Return(found, nil)
 
-		s, err := m.Find("cookie")
+		s, err := m.Find("cookie", SchemeCookie)
 
 		require.NoError(t, err)
 		assert.Same(t, found, s)
 		repo.AssertExpectations(t)
 	})
 
+	t.Run("a session presented the other way is not found", func(t *testing.T) {
+		m, repo := newManager()
+		repo.On("FindSession", hash("token"), mock.Anything).Return(&Session{ID: hash("token"), Scheme: SchemeBearer}, nil)
+
+		s, err := m.Find("token", SchemeCookie)
+
+		assert.ErrorIs(t, err, ErrNotFound)
+		assert.Nil(t, s)
+	})
+
 	t.Run("a store failure is not taken for a missing session", func(t *testing.T) {
 		m, repo := newManager()
 		repo.On("FindSession", mock.Anything, mock.Anything).Return(nil, errDB)
 
-		_, err := m.Find("cookie")
+		_, err := m.Find("cookie", SchemeCookie)
 
 		assert.ErrorIs(t, err, errDB)
 		assert.NotErrorIs(t, err, ErrNotFound)
@@ -188,5 +198,23 @@ func TestSignIn(t *testing.T) {
 	assert.True(t, stored.SignedIn())
 	assert.Equal(t, user.ID("user-1"), stored.UserID)
 	assert.Equal(t, browser, stored.Client)
+	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
+}
+
+func TestIssueBearer(t *testing.T) {
+	m, repo := newManager()
+	repo.On("DeleteExpired", mock.Anything, mock.Anything).Return(nil)
+	var stored *Session
+	repo.On("CreateSession", mock.Anything).
+		Run(func(args mock.Arguments) { stored = args.Get(0).(*Session) }).
+		Return(nil)
+
+	token, err := m.IssueBearer("user-1", browser)
+
+	require.NoError(t, err)
+	require.NotNil(t, stored)
+	assert.Equal(t, hash(token), stored.ID, "the store has the hash of the token")
+	assert.Equal(t, SchemeBearer, stored.Scheme)
+	assert.Equal(t, user.ID("user-1"), stored.UserID)
 	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }

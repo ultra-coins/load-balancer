@@ -17,8 +17,8 @@ type mockSessions struct {
 
 var _ sessionManager = (*mockSessions)(nil)
 
-func (m *mockSessions) Find(cookieValue string) (*session.Session, error) {
-	args := m.Called(cookieValue)
+func (m *mockSessions) Find(value string, scheme session.Scheme) (*session.Session, error) {
+	args := m.Called(value, scheme)
 	s, _ := args.Get(0).(*session.Session)
 	return s, args.Error(1)
 }
@@ -40,8 +40,8 @@ func (m *mockSessions) SignIn(old *session.Session, userID user.ID, c session.Cl
 	return args.String(0), args.Error(1)
 }
 
-func (m *mockSessions) SignOut(s *session.Session) error {
-	return m.Called(s).Error(0)
+func (m *mockSessions) SignOut(id string) error {
+	return m.Called(id).Error(0)
 }
 
 func (m *mockSessions) StartAuth(s *session.Session) (*session.PendingAuth, error) {
@@ -54,6 +54,11 @@ func (m *mockSessions) TakeAuth(s *session.Session, state string) (*session.Pend
 	args := m.Called(s, state)
 	p, _ := args.Get(0).(*session.PendingAuth)
 	return p, args.Bool(1), args.Error(2)
+}
+
+func (m *mockSessions) IssueBearer(userID user.ID, c session.Client) (string, error) {
+	args := m.Called(userID, c)
+	return args.String(0), args.Error(1)
 }
 
 func (m *mockSessions) TTL() time.Duration {

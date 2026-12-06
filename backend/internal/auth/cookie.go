@@ -18,13 +18,14 @@ func clientOf(r *http.Request) session.Client {
 	return session.Client{IP: c.IP, UserAgent: c.UserAgent}
 }
 
-// find returns the live session for this browser, or nil.
-func (h *Handler) find(r *http.Request) (*session.Session, error) {
+// findCookieSession returns the live session the request's cookie names, or
+// nil.
+func (h *Handler) findCookieSession(r *http.Request) (*session.Session, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, nil
 	}
-	s, err := h.sessions.Find(c.Value)
+	s, err := h.sessions.Find(c.Value, session.SchemeCookie)
 	if errors.Is(err, session.ErrNotFound) {
 		return nil, nil
 	}
@@ -55,10 +56,10 @@ func (h *Handler) touch(r *http.Request, s *session.Session) error {
 	return nil
 }
 
-// findOrCreate is find, creating a session for a browser that has none. An
-// existing session is kept alive.
+// findOrCreate is findCookieSession, creating a session for a browser that
+// has none. An existing session is kept alive.
 func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
-	s, err := h.find(r)
+	s, err := h.findCookieSession(r)
 	if err != nil {
 		return nil, err
 	}

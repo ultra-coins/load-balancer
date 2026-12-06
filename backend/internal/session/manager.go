@@ -3,6 +3,8 @@ package session
 import (
 	"time"
 
+	"golang.org/x/oauth2"
+
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/user"
 )
@@ -21,13 +23,26 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 // TTL is the idle lifetime of a session and of its cookie.
 func (m *Manager) TTL() time.Duration { return m.conf.TTL }
 
-// Find returns the live session for cookieValue, or ErrNotFound. It changes
-// nothing.
-func (m *Manager) Find(cookieValue string) (*Session, error) {
-	if cookieValue == "" {
+// Find returns the live session that value names and that is presented the
+// way scheme says, or ErrNotFound. It changes nothing.
+func (m *Manager) Find(value string, scheme Scheme) (*Session, error) {
+	if value == "" {
 		return nil, ErrNotFound
 	}
-	return m.repo.FindSession(hash(cookieValue), time.Now())
+	s, err := m.repo.FindSession(hash(value), time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if s.Scheme != scheme {
+		return nil, ErrNotFound
+	}
+	return s, nil
+}
+
+// newSession returns a session presented as value in the given way.
+func (m *Manager) newSession(value string, scheme Scheme, userID user.ID, c Client) *Session {
+	now := time.Now()
+	return &Session{ID: hash(value), Scheme: scheme, UserID: userID, Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
 }
 
 // Touch extends s by a TTL and records c as the client it was last used from.
@@ -50,8 +65,7 @@ func (m *Manager) Touch(s *Session, c Client) (changed *Client, err error) {
 func (m *Manager) Create(c Client) (*Session, string, error) {
 	m.sweep()
 	value := randomString()
-	now := time.Now()
-	s := &Session{ID: hash(value), Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
+	s := m.newSession(value, SchemeCookie, "", c)
 	if err := m.repo.CreateSession(s); err != nil {
 		return nil, "", err
 	}
@@ -63,11 +77,10 @@ func (m *Manager) Create(c Client) (*Session, string, error) {
 // been deleted.
 func (m *Manager) StartAuth(s *Session) (*PendingAuth, error) {
 	p := &PendingAuth{
-		State:     randomString(),
-		SessionID: s.ID,
-		Nonce:     randomString(),
-		// 32 random bytes, base64url: a PKCE verifier (RFC 7636).
-		CodeVerifier: randomString(),
+		State:        randomString(),
+		SessionID:    s.ID,
+		Nonce:        randomString(),
+		CodeVerifier: oauth2.GenerateVerifier(),
 		CreatedAt:    time.Now(),
 	}
 	if err := m.repo.CreatePending(p); err != nil {
@@ -86,23 +99,28 @@ func (m *Manager) TakeAuth(s *Session, state string) (*PendingAuth, bool, error)
 // the cookie value for it.
 func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue string, err error) {
 	value := randomString()
-	now := time.Now()
-	s := &Session{
-		ID:        hash(value),
-		UserID:    userID,
-		Client:    c,
-		ExpiresAt: now.Add(m.conf.TTL),
-		CreatedAt: now,
-	}
+	s := m.newSession(value, SchemeCookie, userID, c)
 	if err := m.repo.ReplaceSession(old.ID, s); err != nil {
 		return "", err
 	}
 	return value, nil
 }
 
-// SignOut deletes the session.
-func (m *Manager) SignOut(s *Session) error {
-	return m.repo.DeleteSession(s.ID)
+// IssueBearer stores a signed-in API session for the user and returns its bearer
+// token.
+func (m *Manager) IssueBearer(userID user.ID, c Client) (token string, err error) {
+	m.sweep()
+	token = randomString()
+	s := m.newSession(token, SchemeBearer, userID, c)
+	if err := m.repo.CreateSession(s); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// SignOut deletes the session with the ID.
+func (m *Manager) SignOut(id string) error {
+	return m.repo.DeleteSession(id)
 }
 
 // sweep drops expired sessions and stale authorizations, ignoring errors.

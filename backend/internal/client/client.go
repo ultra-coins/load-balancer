@@ -2,11 +2,13 @@
 package client
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/netip"
 	"strings"
 
+	"connectrpc.com/connect/v2"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
@@ -46,7 +48,20 @@ func From(r *http.Request) Client {
 	if ip == "" {
 		ip = peer(r)
 	}
-	ua := r.UserAgent()
+	return newClient(ip, r.UserAgent())
+}
+
+// FromContext returns where the call ctx belongs to came from, in a Connect
+// handler behind Middleware.
+func FromContext(ctx context.Context) Client {
+	var ua string
+	if info, ok := connect.CallInfoForServerContext(ctx); ok {
+		ua = info.RequestHeader().Get("User-Agent")
+	}
+	return newClient(middleware.GetClientIP(ctx), ua)
+}
+
+func newClient(ip, ua string) Client {
 	if len(ua) > maxUserAgent {
 		ua = ua[:maxUserAgent]
 	}
