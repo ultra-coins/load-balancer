@@ -76,8 +76,12 @@ func login(ctx context.Context, path string, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := creds.Save(path); err != nil {
+	inFile, err := creds.Save(path)
+	if err != nil {
 		return err
+	}
+	if inFile {
+		fmt.Fprintf(os.Stderr, "No keyring is available; the token is stored in %s.\n", path)
 	}
 	fmt.Fprintln(os.Stderr, "Logged in.")
 	return nil
@@ -92,7 +96,7 @@ func logout(ctx context.Context, path string) error {
 		return err
 	}
 	revokeErr := creds.Revoke(ctx)
-	return errors.Join(revokeErr, cli.Remove(path))
+	return errors.Join(revokeErr, creds.Delete(path))
 }
 
 func whoami(ctx context.Context, path string) error {

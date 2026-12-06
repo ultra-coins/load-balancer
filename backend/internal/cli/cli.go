@@ -4,14 +4,11 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -29,16 +26,6 @@ func RequireHTTPS(rawURL string) error {
 		return fmt.Errorf("%q is not an https URL; pass --insecure to allow http", rawURL)
 	}
 	return nil
-}
-
-// ErrNotLoggedIn is returned when there are no stored credentials.
-var ErrNotLoggedIn = errors.New("not logged in; run `lbctl login`")
-
-// Credentials are what a login leaves on disk: the bearer token of the CLI
-// session admin issued.
-type Credentials struct {
-	Server string `json:"server"`
-	Token  string `json:"token"`
 }
 
 // Login runs the device authorization grant against issuer and exchanges the
@@ -118,49 +105,4 @@ func h2Transport() *http.Transport {
 	p.SetHTTP2(true)
 	p.SetUnencryptedHTTP2(true)
 	return &http.Transport{Protocols: &p}
-}
-
-// DefaultPath is where credentials are kept.
-func DefaultPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "lbctl", "credentials.json"), nil
-}
-
-// Load reads the credentials at path, or returns ErrNotLoggedIn.
-func Load(path string) (*Credentials, error) {
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, ErrNotLoggedIn
-	}
-	if err != nil {
-		return nil, err
-	}
-	var c Credentials
-	if err := json.Unmarshal(b, &c); err != nil {
-		return nil, fmt.Errorf("reading %s: %w", path, err)
-	}
-	return &c, nil
-}
-
-// Save writes the credentials to path, readable by the user only.
-func (c *Credentials) Save(path string) error {
-	b, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(path, b, 0o600)
-}
-
-// Remove deletes the credentials at path. Missing credentials are not an error.
-func Remove(path string) error {
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	return nil
 }
