@@ -1,6 +1,6 @@
-// Package cliauth signs the CLI in with the OAuth 2.0 device authorization
+// Package cli signs the CLI in with the OAuth 2.0 device authorization
 // grant (RFC 8628) and keeps the resulting credentials on disk.
-package cliauth
+package cli
 
 import (
 	"context"

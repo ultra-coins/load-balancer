@@ -14,7 +14,7 @@ import (
 
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
-	"github.com/appare45/load-balancer/internal/cliauth"
+	"github.com/appare45/load-balancer/internal/auth/cli"
 )
 
 const usage = `usage: lbctl <command>
@@ -37,7 +37,7 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%s", usage)
 	}
-	path, err := cliauth.DefaultPath()
+	path, err := cli.DefaultPath()
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func run(ctx context.Context, args []string) error {
 	case "login":
 		return login(ctx, path, args[1:])
 	case "logout":
-		return cliauth.Remove(path)
+		return cli.Remove(path)
 	case "whoami":
 		return whoami(ctx, path)
 	default:
@@ -65,7 +65,7 @@ func login(ctx context.Context, path string, args []string) error {
 		return fmt.Errorf("--server, --issuer and --client-id are required")
 	}
 
-	creds, err := cliauth.Login(ctx, os.Stderr, *server, *issuer, *clientID)
+	creds, err := cli.Login(ctx, os.Stderr, *server, *issuer, *clientID)
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func login(ctx context.Context, path string, args []string) error {
 }
 
 func whoami(ctx context.Context, path string) error {
-	creds, err := cliauth.Load(path)
+	creds, err := cli.Load(path)
 	if err != nil {
 		return err
 	}

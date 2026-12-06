@@ -9,8 +9,8 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
+	"github.com/appare45/load-balancer/internal/auth/identity"
 	"github.com/appare45/load-balancer/internal/conf"
-	"github.com/appare45/load-balancer/internal/identity"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
 )

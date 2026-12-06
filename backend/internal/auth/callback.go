@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"github.com/appare45/load-balancer/internal/auth/identity"
 	"github.com/appare45/load-balancer/internal/httpx"
-	"github.com/appare45/load-balancer/internal/identity"
 )
 
 // Callback finishes an authorization this browser started.

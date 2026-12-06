@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/appare45/load-balancer/internal/identity"
+	"github.com/appare45/load-balancer/internal/auth/identity"
 	"github.com/appare45/load-balancer/internal/user"
 )
 
