@@ -38,3 +38,9 @@ docker build --target xds backend
 | `make test` | backend のテスト |
 | `make proto` | `backend/gen` を再生成 |
 | `make migrate-diff NAME=<name>` | GORM モデルの変更からマイグレーションを作る |
+
+## ローカルでの開発
+
+```sh
+./bin/lbctl login --server http://localhost:4000 --insecure --issuer http://dex:5556/dex --client-id example-app
+```
