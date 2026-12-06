@@ -48,12 +48,12 @@ data:
                   - name: client_cert
                     sds_config:
                       resource_api_version: V3
-                      path_config_source: { path: /etc/envoy/sds-client-cert.yaml }
+                      path_config_source: { path: /etc/envoy/sds-client-cert.yaml, watched_directory: { path: /etc/envoy-tls } }
                 validation_context_sds_secret_config:
                   name: xds_ca
                   sds_config:
                     resource_api_version: V3
-                    path_config_source: { path: /etc/envoy/sds-ca.yaml }
+                    path_config_source: { path: /etc/envoy/sds-ca.yaml, watched_directory: { path: /etc/envoy-tls } }
           typed_extension_protocol_options:
             envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
               "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
