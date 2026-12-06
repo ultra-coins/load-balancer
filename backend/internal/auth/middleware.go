@@ -16,8 +16,13 @@ import (
 // Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
 	UserID user.ID
-	// Session is the signed-in session the request came with.
-	Session *session.Session
+	// SessionID and Scheme are the session the request came with.
+	SessionID string
+	Scheme    session.Scheme
+}
+
+func principalOf(s *session.Session) *Principal {
+	return &Principal{UserID: s.UserID, SessionID: s.ID, Scheme: s.Scheme}
 }
 
 // RequireSignIn answers unauthenticated to browsers that are not signed in, and
@@ -43,7 +48,7 @@ func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error
 	if err := h.touch(r, sess); err != nil {
 		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
-	return &Principal{UserID: sess.UserID, Session: sess}, nil
+	return principalOf(sess), nil
 }
 
 // WWW-Authenticate challenges of a 401 (RFC 6750 §3).
@@ -63,20 +68,20 @@ func unauthenticated(challenge, format string, args ...any) error {
 // authenticateBearer returns the Principal of the signed-in API session that
 // token names, which it extends.
 func (h *Handler) authenticateBearer(r *http.Request, token string) (any, error) {
-	sess, err := h.sessions.Find(token)
+	sess, err := h.sessions.Find(token, session.SchemeBearer)
 	if errors.Is(err, session.ErrNotFound) {
 		return nil, unauthenticated(challengeInvalidToken, "invalid token")
 	}
 	if err != nil {
 		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}
-	if sess.Scheme != session.SchemeBearer || !sess.SignedIn() {
+	if !sess.SignedIn() {
 		return nil, unauthenticated(challengeInvalidToken, "invalid token")
 	}
 	if err := h.touch(r, sess); err != nil {
 		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
-	return &Principal{UserID: sess.UserID, Session: sess}, nil
+	return principalOf(sess), nil
 }
 
 // internalError logs err and returns an internal error that does not tell the
@@ -86,10 +91,13 @@ func internalError(r *http.Request, err error) error {
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
 
-// refreshCookieOnSuccess sends the session cookie again for a full TTL.
+// refreshCookieOnSuccess sends the session cookie again for a full TTL, for
+// requests a cookie session authenticated.
 func (h *Handler) refreshCookieOnSuccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.refreshCookie(w, r)
+		if FromContext(r.Context()).Scheme == session.SchemeCookie {
+			h.refreshCookie(w, r)
+		}
 		next.ServeHTTP(w, r)
 	})
 }

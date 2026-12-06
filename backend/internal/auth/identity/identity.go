@@ -5,6 +5,7 @@ package identity
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
@@ -16,6 +17,7 @@ type Identity struct {
 	Issuer        string
 	Subject       string
 	Nonce         string
+	IssuedAt      time.Time
 	Email         string
 	EmailVerified bool
 }
@@ -47,6 +49,7 @@ func NewVerifier(v *oidc.IDTokenVerifier) Verifier {
 			Issuer:        t.Issuer,
 			Subject:       t.Subject,
 			Nonce:         t.Nonce,
+			IssuedAt:      t.IssuedAt,
 			Email:         claims.Email,
 			EmailVerified: claims.EmailVerified,
 		}, nil

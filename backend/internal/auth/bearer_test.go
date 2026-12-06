@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/appare45/load-balancer/internal/auth/identity"
+	"github.com/appare45/load-balancer/internal/client"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
 )
@@ -31,18 +31,14 @@ func bearerSession(id string) *session.Session {
 	return &session.Session{ID: id, Scheme: session.SchemeBearer, UserID: "user-1"}
 }
 
-func serveBearer(m *mockSessions, r *http.Request) *httptest.ResponseRecorder {
-	return serve(newHandler(m), r)
-}
-
 func TestRequireSignInBearer(t *testing.T) {
 	t.Run("a signed-in API session passes its user on and is extended, without a cookie", func(t *testing.T) {
 		m := &mockSessions{}
 		s := bearerSession("id")
-		m.On("Find", "token").Return(s, nil)
+		m.On("Find", "token", session.SchemeBearer).Return(s, nil)
 		m.On("Touch", s, browser).Return(nil, nil).Once()
 
-		rec := serveBearer(m, bearerRequest("token"))
+		rec := serve(newHandler(m), bearerRequest("token"))
 
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Equal(t, "user-1", rec.Body.String())
@@ -50,19 +46,33 @@ func TestRequireSignInBearer(t *testing.T) {
 		m.AssertExpectations(t)
 	})
 
+	t.Run("a bearer token wins over a cookie, which is neither extended nor sent again", func(t *testing.T) {
+		m := &mockSessions{}
+		s := bearerSession("id")
+		m.On("Find", "token", session.SchemeBearer).Return(s, nil)
+		m.On("Touch", s, browser).Return(nil, nil).Once()
+		r := bearerRequest("token")
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: "cookie"})
+
+		rec := serve(newHandler(m), r)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Empty(t, rec.Result().Cookies())
+		m.AssertExpectations(t)
+	})
+
 	t.Run("a token that names no API session gets 401 and extends nothing", func(t *testing.T) {
 		for name, find := range map[string]func(m *mockSessions){
-			"unknown or expired": func(m *mockSessions) { m.On("Find", "token").Return(nil, session.ErrNotFound) },
-			"a browser session":  func(m *mockSessions) { m.On("Find", "token").Return(signedIn("id"), nil) },
+			"unknown or expired": func(m *mockSessions) { m.On("Find", "token", session.SchemeBearer).Return(nil, session.ErrNotFound) },
 			"not signed in": func(m *mockSessions) {
-				m.On("Find", "token").Return(&session.Session{ID: "id", Scheme: session.SchemeBearer}, nil)
+				m.On("Find", "token", session.SchemeBearer).Return(&session.Session{ID: "id", Scheme: session.SchemeBearer}, nil)
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
 				m := &mockSessions{}
 				find(m)
 
-				rec := serveBearer(m, bearerRequest("token"))
+				rec := serve(newHandler(m), bearerRequest("token"))
 
 				assert.Equal(t, http.StatusUnauthorized, rec.Code)
 				assert.Equal(t, challengeInvalidToken, rec.Header().Get("WWW-Authenticate"))
@@ -74,9 +84,9 @@ func TestRequireSignInBearer(t *testing.T) {
 	t.Run("a session that cannot be loaded gets internal without the cause", func(t *testing.T) {
 		cause := errors.New("db is down")
 		m := &mockSessions{}
-		m.On("Find", "token").Return(nil, cause)
+		m.On("Find", "token", session.SchemeBearer).Return(nil, cause)
 
-		rec := serveBearer(m, bearerRequest("token"))
+		rec := serve(newHandler(m), bearerRequest("token"))
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 		assert.NotContains(t, rec.Body.String(), cause.Error())
@@ -84,9 +94,9 @@ func TestRequireSignInBearer(t *testing.T) {
 
 	t.Run("an API token sent as a cookie gets 401", func(t *testing.T) {
 		m := &mockSessions{}
-		m.On("Find", "token").Return(bearerSession("id"), nil)
+		m.On("Find", "token", session.SchemeCookie).Return(nil, session.ErrNotFound)
 
-		rec := serveBearer(m, request(http.MethodPost, "/", "token"))
+		rec := serve(newHandler(m), request(http.MethodPost, "/", "token"))
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 		m.AssertExpectations(t)
@@ -94,7 +104,7 @@ func TestRequireSignInBearer(t *testing.T) {
 }
 
 func TestStartAPISession(t *testing.T) {
-	good := identity.Identity{Issuer: "https://dex", Subject: "sub", Email: "a@example.com", EmailVerified: true}
+	good := identity.Identity{Issuer: "https://dex", Subject: "sub", Email: "a@example.com", EmailVerified: true, IssuedAt: time.Now()}
 	verifyAs := func(id identity.Identity) identity.Verifier {
 		return func(_ context.Context, raw string) (identity.Identity, error) {
 			if raw != "id-token" {
@@ -103,40 +113,31 @@ func TestStartAPISession(t *testing.T) {
 			return id, nil
 		}
 	}
-	// ctxFrom returns the context RecordClient gives a request from browser.
-	ctxFrom := func() context.Context {
-		var ctx context.Context
-		newHandler(&mockSessions{}).RecordClient(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-			ctx = r.Context()
-		})).ServeHTTP(httptest.NewRecorder(), request(http.MethodPost, "/", ""))
-		return ctx
-	}
+	from := client.Client{IP: browser.IP, UserAgent: browser.UserAgent}
 
 	t.Run("exchanges a verified ID token for an API session issued to the client it came from", func(t *testing.T) {
 		m := &mockSessions{}
 		m.On("IssueBearer", user.ID("user-1"), browser).Return("api-token", nil)
-		m.On("TTL").Return(time.Hour)
 		h := newHandler(m)
 		h.verify = verifyAs(good)
 		h.users = &fakeUsers{}
 
-		token, ttl, err := h.StartAPISession(ctxFrom(), "id-token")
+		token, err := h.StartAPISession(context.Background(), "id-token", from)
 
 		require.NoError(t, err)
 		assert.Equal(t, "api-token", token)
-		assert.Equal(t, time.Hour, ttl)
 		m.AssertExpectations(t)
 	})
 
 	t.Run("an ID token that is not accepted is a rejection and issues nothing", func(t *testing.T) {
-		unverified := good
-		unverified.EmailVerified = false
+		stale := good
+		stale.IssuedAt = time.Now().Add(-2 * maxIDTokenAge)
 		for name, tt := range map[string]struct {
 			verify identity.Verifier
 			token  string
 		}{
-			"invalid token":    {verifyAs(good), "other"},
-			"unverified email": {verifyAs(unverified), "id-token"},
+			"invalid token":   {verifyAs(good), "other"},
+			"issued long ago": {verifyAs(stale), "id-token"},
 		} {
 			t.Run(name, func(t *testing.T) {
 				m := &mockSessions{}
@@ -144,9 +145,9 @@ func TestStartAPISession(t *testing.T) {
 				h.verify = tt.verify
 				h.users = &fakeUsers{}
 
-				_, _, err := h.StartAPISession(ctxFrom(), tt.token)
+				_, err := h.StartAPISession(context.Background(), tt.token, from)
 
-				assert.ErrorAs(t, err, new(identity.Rejection))
+				assert.ErrorAs(t, err, new(Rejection))
 				m.AssertNotCalled(t, "IssueBearer")
 			})
 		}
@@ -155,13 +156,13 @@ func TestStartAPISession(t *testing.T) {
 
 func TestEndAPISession(t *testing.T) {
 	ctxWith := func(s *session.Session) context.Context {
-		return authn.SetInfo(context.Background(), &Principal{UserID: s.UserID, Session: s})
+		return authn.SetInfo(context.Background(), &Principal{UserID: s.UserID, SessionID: s.ID, Scheme: s.Scheme})
 	}
 
 	t.Run("ends the API session of the request", func(t *testing.T) {
 		m := &mockSessions{}
 		s := bearerSession("id")
-		m.On("SignOut", s).Return(nil)
+		m.On("SignOut", s.ID).Return(nil)
 
 		err := newHandler(m).EndAPISession(ctxWith(s))
 

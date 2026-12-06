@@ -12,8 +12,6 @@ message CreateAPISessionRequest {
 message CreateAPISessionResponse {
   // token is the bearer token of the new API session.
   string token = 1;
-  // expires_in is how many seconds the session is kept while idle.
-  int64 expires_in = 2;
 }
 
 message DeleteAPISessionRequest {}

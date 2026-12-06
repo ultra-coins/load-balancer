@@ -44,7 +44,7 @@ func request(method, path, cookie string) *http.Request {
 }
 
 func signedIn(id string) *session.Session {
-	return &session.Session{ID: id, UserID: "user-1"}
+	return &session.Session{ID: id, Scheme: session.SchemeCookie, UserID: "user-1"}
 }
 
 // serve runs RequireSignIn around a handler that answers with the Principal's
@@ -73,7 +73,7 @@ func TestRequireSignIn(t *testing.T) {
 
 	t.Run("an unknown or expired session gets 401 and is not extended", func(t *testing.T) {
 		m := &mockSessions{}
-		m.On("Find", "cookie").Return(nil, session.ErrNotFound)
+		m.On("Find", "cookie", session.SchemeCookie).Return(nil, session.ErrNotFound)
 
 		rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
 
@@ -82,7 +82,7 @@ func TestRequireSignIn(t *testing.T) {
 
 	t.Run("a session that has not signed in gets 401 and is not extended", func(t *testing.T) {
 		m := &mockSessions{}
-		m.On("Find", "cookie").Return(&session.Session{ID: "id"}, nil)
+		m.On("Find", "cookie", session.SchemeCookie).Return(&session.Session{ID: "id"}, nil)
 
 		rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
 
@@ -93,11 +93,11 @@ func TestRequireSignIn(t *testing.T) {
 		cause := errors.New("db is down")
 		for name, setup := range map[string]func(m *mockSessions){
 			"load": func(m *mockSessions) {
-				m.On("Find", "cookie").Return(nil, cause)
+				m.On("Find", "cookie", session.SchemeCookie).Return(nil, cause)
 			},
 			"extend": func(m *mockSessions) {
 				s := signedIn("id")
-				m.On("Find", "cookie").Return(s, nil)
+				m.On("Find", "cookie", session.SchemeCookie).Return(s, nil)
 				m.On("Touch", s, browser).Return(nil, cause)
 			},
 		} {
@@ -118,7 +118,7 @@ func TestRequireSignIn(t *testing.T) {
 	t.Run("a signed-in session passes its Principal on, is extended, and its cookie refreshed", func(t *testing.T) {
 		m := &mockSessions{}
 		s := signedIn("id")
-		m.On("Find", "cookie").Return(s, nil)
+		m.On("Find", "cookie", session.SchemeCookie).Return(s, nil)
 		m.On("Touch", s, browser).Return(nil, nil).Once()
 
 		rec := serve(newHandler(m), request(http.MethodPost, "/", "cookie"))
@@ -152,8 +152,8 @@ func TestLogout(t *testing.T) {
 	t.Run("ends the session and clears the cookie without extending it", func(t *testing.T) {
 		m := &mockSessions{}
 		s := signedIn("id")
-		m.On("Find", "cookie").Return(s, nil)
-		m.On("SignOut", s).Return(nil)
+		m.On("Find", "cookie", session.SchemeCookie).Return(s, nil)
+		m.On("SignOut", s.ID).Return(nil)
 
 		rec := logout(newHandler(m), request(http.MethodPost, "/logout", "cookie"))
 
@@ -166,7 +166,7 @@ func TestLogout(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				m := &mockSessions{}
 				if cookie != "" {
-					m.On("Find", cookie).Return(nil, session.ErrNotFound)
+					m.On("Find", cookie, session.SchemeCookie).Return(nil, session.ErrNotFound)
 				}
 
 				rec := logout(newHandler(m), request(http.MethodPost, "/logout", cookie))
@@ -217,7 +217,7 @@ func TestLogin(t *testing.T) {
 	t.Run("an existing session is kept, extended, and its cookie refreshed", func(t *testing.T) {
 		m := &mockSessions{}
 		s := &session.Session{ID: "id"}
-		m.On("Find", "cookie").Return(s, nil)
+		m.On("Find", "cookie", session.SchemeCookie).Return(s, nil)
 		m.On("Touch", s, browser).Return(nil, nil)
 		m.On("StartAuth", s).Return(pending, nil)
 
@@ -233,7 +233,7 @@ func TestLogin(t *testing.T) {
 		m := &mockSessions{}
 		gone := &session.Session{ID: "gone"}
 		s := &session.Session{ID: "id"}
-		m.On("Find", "cookie").Return(gone, nil)
+		m.On("Find", "cookie", session.SchemeCookie).Return(gone, nil)
 		m.On("Touch", gone, browser).Return(nil, nil)
 		m.On("StartAuth", gone).Return(nil, session.ErrNotFound)
 		m.On("Create", browser).Return(s, "new-cookie", nil)
@@ -262,7 +262,7 @@ func TestCallback(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				m := &mockSessions{}
 				if cookie != "" {
-					m.On("Find", cookie).Return(nil, session.ErrNotFound)
+					m.On("Find", cookie, session.SchemeCookie).Return(nil, session.ErrNotFound)
 				}
 
 				rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=s&code=x", cookie))
@@ -285,7 +285,7 @@ func TestCallback(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				m := &mockSessions{}
-				m.On("Find", "cookie").Return(tt.session, nil)
+				m.On("Find", "cookie", session.SchemeCookie).Return(tt.session, nil)
 				m.On("TakeAuth", tt.session, "stale").Return(nil, false, nil)
 
 				rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=stale&code=x", "cookie"))
@@ -299,7 +299,7 @@ func TestCallback(t *testing.T) {
 	t.Run("an error from the provider is a 400", func(t *testing.T) {
 		m := &mockSessions{}
 		s := &session.Session{ID: "id"}
-		m.On("Find", "cookie").Return(s, nil)
+		m.On("Find", "cookie", session.SchemeCookie).Return(s, nil)
 		m.On("TakeAuth", s, "state").Return(&session.PendingAuth{State: "state"}, true, nil)
 
 		rec := callback(newHandler(m), request(http.MethodGet, "/callback?state=state&error=access_denied", "cookie"))

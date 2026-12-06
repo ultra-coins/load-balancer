@@ -69,9 +69,7 @@ func (x *CreateAPISessionRequest) GetIdToken() string {
 type CreateAPISessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// token is the bearer token of the new API session.
-	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// expires_in is how many seconds the session is kept while idle.
-	ExpiresIn     int64 `protobuf:"varint,2,opt,name=expires_in,json=expiresIn,proto3" json:"expires_in,omitempty"`
+	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -111,13 +109,6 @@ func (x *CreateAPISessionResponse) GetToken() string {
 		return x.Token
 	}
 	return ""
-}
-
-func (x *CreateAPISessionResponse) GetExpiresIn() int64 {
-	if x != nil {
-		return x.ExpiresIn
-	}
-	return 0
 }
 
 type DeleteAPISessionRequest struct {
@@ -198,11 +189,9 @@ const file_admin_v1_api_session_proto_rawDesc = "" +
 	"\n" +
 	"\x1aadmin/v1/api_session.proto\x12\badmin.v1\"4\n" +
 	"\x17CreateAPISessionRequest\x12\x19\n" +
-	"\bid_token\x18\x01 \x01(\tR\aidToken\"O\n" +
+	"\bid_token\x18\x01 \x01(\tR\aidToken\"0\n" +
 	"\x18CreateAPISessionResponse\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
-	"\n" +
-	"expires_in\x18\x02 \x01(\x03R\texpiresIn\"\x19\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\x19\n" +
 	"\x17DeleteAPISessionRequest\"\x1a\n" +
 	"\x18DeleteAPISessionResponse2l\n" +
 	"\x0fAPILoginService\x12Y\n" +

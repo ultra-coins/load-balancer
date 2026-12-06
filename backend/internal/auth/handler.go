@@ -17,11 +17,11 @@ import (
 
 // sessionManager is the part of session.Manager that Handler uses.
 type sessionManager interface {
-	Find(cookieValue string) (*session.Session, error)
+	Find(value string, scheme session.Scheme) (*session.Session, error)
 	Touch(s *session.Session, c session.Client) (changed *session.Client, err error)
 	Create(c session.Client) (*session.Session, string, error)
 	SignIn(old *session.Session, userID user.ID, c session.Client) (cookieValue string, err error)
-	SignOut(s *session.Session) error
+	SignOut(id string) error
 	IssueBearer(userID user.ID, c session.Client) (token string, err error)
 	StartAuth(s *session.Session) (*session.PendingAuth, error)
 	TakeAuth(s *session.Session, state string) (*session.PendingAuth, bool, error)

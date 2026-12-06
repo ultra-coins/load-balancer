@@ -39,7 +39,7 @@ func (s loginService) CreateAPISession(context.Context, *adminv1.CreateAPISessio
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &adminv1.CreateAPISessionResponse{Token: s.token, ExpiresIn: 60}, nil
+	return &adminv1.CreateAPISessionResponse{Token: s.token}, nil
 }
 
 type sessionService struct{ *fakeAdmin }

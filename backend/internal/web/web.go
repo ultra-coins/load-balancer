@@ -30,12 +30,9 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	r.Get("/callback", httpx.Handle(a.Callback))
 	r.Post("/logout", httpx.Handle(a.Logout))
 
-	r.Group(func(r chi.Router) {
-		r.Use(a.RecordClient)
-		server := connect.NewServer(hideInternalErrors())
-		adminv1connect.RegisterAPILoginServiceHandler(server, apiLoginService{auth: a})
-		connecthttp.Mount(r, server)
-	})
+	loginServer := connect.NewServer(hideInternalErrors())
+	adminv1connect.RegisterAPILoginServiceHandler(loginServer, apiLoginService{auth: a})
+	connecthttp.Mount(r, loginServer)
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
 		server := connect.NewServer(hideInternalErrors())

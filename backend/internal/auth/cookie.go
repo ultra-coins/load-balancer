@@ -19,14 +19,14 @@ func clientOf(r *http.Request) session.Client {
 }
 
 // findCookieSession returns the live session the request's cookie names, or
-// nil. A bearer session presented as a cookie is none.
+// nil.
 func (h *Handler) findCookieSession(r *http.Request) (*session.Session, error) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, nil
 	}
-	s, err := h.sessions.Find(c.Value)
-	if errors.Is(err, session.ErrNotFound) || (err == nil && s.Scheme == session.SchemeBearer) {
+	s, err := h.sessions.Find(c.Value, session.SchemeCookie)
+	if errors.Is(err, session.ErrNotFound) {
 		return nil, nil
 	}
 	return s, err
@@ -56,8 +56,8 @@ func (h *Handler) touch(r *http.Request, s *session.Session) error {
 	return nil
 }
 
-// findOrCreate is findCookieSession, creating a session for a browser that has none. An
-// existing session is kept alive.
+// findOrCreate is findCookieSession, creating a session for a browser that
+// has none. An existing session is kept alive.
 func (h *Handler) findOrCreate(w http.ResponseWriter, r *http.Request) (*session.Session, error) {
 	s, err := h.findCookieSession(r)
 	if err != nil {

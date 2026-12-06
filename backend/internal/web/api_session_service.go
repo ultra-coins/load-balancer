@@ -7,7 +7,7 @@ import (
 	"connectrpc.com/connect/v2"
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/internal/auth"
-	"github.com/appare45/load-balancer/internal/auth/identity"
+	"github.com/appare45/load-balancer/internal/client"
 )
 
 // apiLoginService implements adminv1connect.APILoginServiceHandler. It needs no
@@ -18,14 +18,14 @@ type apiLoginService struct {
 
 // CreateAPISession trades an ID token for an API session.
 func (s apiLoginService) CreateAPISession(ctx context.Context, req *adminv1.CreateAPISessionRequest) (*adminv1.CreateAPISessionResponse, error) {
-	token, ttl, err := s.auth.StartAPISession(ctx, req.IdToken)
-	if rej, ok := errors.AsType[identity.Rejection](err); ok {
+	token, err := s.auth.StartAPISession(ctx, req.IdToken, client.FromContext(ctx))
+	if rej, ok := errors.AsType[auth.Rejection](err); ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, string(rej))
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &adminv1.CreateAPISessionResponse{Token: token, ExpiresIn: int64(ttl.Seconds())}, nil
+	return &adminv1.CreateAPISessionResponse{Token: token}, nil
 }
 
 // apiSessionService implements adminv1connect.APISessionServiceHandler behind
