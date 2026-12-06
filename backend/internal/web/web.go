@@ -51,8 +51,8 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	return newServer(addr, r).ListenAndServe()
 }
 
-// newServer returns a server for handler that takes gRPC: HTTP/2 without TLS,
-// as TLS ends in front of it, besides HTTP/1.1.
+// newServer returns a server for handler that takes HTTP/1.1 and HTTP/2
+// without TLS.
 func newServer(addr string, handler http.Handler) *http.Server {
 	var p http.Protocols
 	p.SetHTTP1(true)

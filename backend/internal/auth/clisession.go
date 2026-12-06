@@ -17,8 +17,7 @@ var ErrNotCLISession = errors.New("not a CLI session")
 
 type clientKey struct{}
 
-// RecordClient keeps where each request came from in its context, for the
-// methods here that take only a context.
+// RecordClient keeps where each request came from in its context.
 func (h *Handler) RecordClient(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), clientKey{}, clientOf(r))

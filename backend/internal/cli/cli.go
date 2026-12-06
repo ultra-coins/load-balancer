@@ -22,8 +22,7 @@ import (
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
 )
 
-// RequireHTTPS returns an error unless rawURL is an https URL. Tokens cross
-// these URLs (RFC 8628 §3.1 requires TLS).
+// RequireHTTPS returns an error unless rawURL is an https URL.
 func RequireHTTPS(rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
@@ -113,8 +112,7 @@ func transport(httpClient *http.Client, server string) connect.Transport {
 	return connecthttp.NewTransport(httpClient, server, connecthttp.WithGRPC())
 }
 
-// h2Transport is HTTP/2 for https URLs and, as gRPC needs HTTP/2, for http URLs
-// too, without TLS.
+// h2Transport speaks HTTP/2, with TLS for https URLs and without for http URLs.
 func h2Transport() *http.Transport {
 	var p http.Protocols
 	p.SetHTTP2(true)
