@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+
+message CreateCLISessionRequest {
+  // id_token is the ID token the CLI got from the OpenID provider.
+  string id_token = 1;
+}
+
+message CreateCLISessionResponse {
+  // token is the bearer token of the new CLI session.
+  string token = 1;
+  // expires_in is how many seconds the session is kept while idle.
+  int64 expires_in = 2;
+}
+
+message DeleteCLISessionRequest {}
+
+message DeleteCLISessionResponse {}
+
+// CLILoginService signs a CLI in. It needs no sign-in.
+service CLILoginService {
+  // CreateCLISession trades an ID token for a CLI session.
+  rpc CreateCLISession(CreateCLISessionRequest) returns (CreateCLISessionResponse);
+}
+
+// CLISessionService manages the CLI session of the request.
+service CLISessionService {
+  // DeleteCLISession ends the CLI session that the request's bearer token names.
+  rpc DeleteCLISession(DeleteCLISessionRequest) returns (DeleteCLISessionResponse);
+}

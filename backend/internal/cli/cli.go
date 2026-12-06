@@ -1,6 +1,6 @@
-// Package lbctl is the client side of the CLI: it signs lbctl in with the OAuth 2.0 device authorization
+// Package cli is the client side of the CLI: it signs the CLI in with the OAuth 2.0 device authorization
 // grant (RFC 8628) and keeps the resulting credentials on disk.
-package lbctl
+package cli
 
 import (
 	"context"
@@ -12,12 +12,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
-	"github.com/appare45/load-balancer/internal/cliproto"
+	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
+	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
 )
 
 // RequireHTTPS returns an error unless rawURL is an https URL. Tokens cross
@@ -79,41 +81,27 @@ func Login(ctx context.Context, out io.Writer, server, issuer, clientID string) 
 
 // exchange trades the ID token for a CLI session at server.
 func exchange(ctx context.Context, server, idToken string) (*Credentials, error) {
-	resp, err := post(ctx, server, cliproto.TokenPath, idToken)
+	login := adminv1connect.NewCLILoginServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, server)))
+	resp, err := login.CreateCLISession(ctx, &adminv1.CreateCLISessionRequest{IdToken: idToken})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("exchanging id_token: %w", err)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("exchanging id_token: %s", resp.Status)
-	}
-	var body cliproto.TokenResponse
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Token == "" {
-		return nil, errors.New("exchanging id_token: no token in response")
-	}
-	return &Credentials{Server: server, Token: body.Token}, nil
+	return &Credentials{Server: server, Token: resp.Token}, nil
 }
 
 // Revoke ends the CLI session at the server.
 func (c *Credentials) Revoke(ctx context.Context) error {
-	resp, err := post(ctx, c.Server, cliproto.LogoutPath, c.Token)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("revoking the session: %s", resp.Status)
+	sessions := adminv1connect.NewCLISessionServiceClient(connect.NewClient(connecthttp.NewTransport(c.HTTPClient(ctx), c.Server)))
+	if _, err := sessions.DeleteCLISession(ctx, &adminv1.DeleteCLISessionRequest{}); err != nil {
+		return fmt.Errorf("revoking the session: %w", err)
 	}
 	return nil
 }
 
-func post(ctx context.Context, server, path, bearer string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(server, "/")+path, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+bearer)
-	return http.DefaultClient.Do(req)
+// HTTPClient returns a client that sends the CLI session token as
+// Authorization: Bearer.
+func (c *Credentials) HTTPClient(ctx context.Context) *http.Client {
+	return oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: c.Token}))
 }
 
 // DefaultPath is where credentials are kept.

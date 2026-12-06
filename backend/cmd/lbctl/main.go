@@ -11,11 +11,10 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	"golang.org/x/oauth2"
 
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
-	"github.com/appare45/load-balancer/internal/lbctl"
+	"github.com/appare45/load-balancer/internal/cli"
 )
 
 const usage = `usage: lbctl <command>
@@ -38,7 +37,7 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%s", usage)
 	}
-	path, err := lbctl.DefaultPath()
+	path, err := cli.DefaultPath()
 	if err != nil {
 		return err
 	}
@@ -68,13 +67,13 @@ func login(ctx context.Context, path string, args []string) error {
 	}
 	if !*insecure {
 		for _, u := range []string{*server, *issuer} {
-			if err := lbctl.RequireHTTPS(u); err != nil {
+			if err := cli.RequireHTTPS(u); err != nil {
 				return err
 			}
 		}
 	}
 
-	creds, err := lbctl.Login(ctx, os.Stderr, *server, *issuer, *clientID)
+	creds, err := cli.Login(ctx, os.Stderr, *server, *issuer, *clientID)
 	if err != nil {
 		return err
 	}
@@ -86,27 +85,25 @@ func login(ctx context.Context, path string, args []string) error {
 }
 
 func logout(ctx context.Context, path string) error {
-	creds, err := lbctl.Load(path)
-	if errors.Is(err, lbctl.ErrNotLoggedIn) {
+	creds, err := cli.Load(path)
+	if errors.Is(err, cli.ErrNotLoggedIn) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 	revokeErr := creds.Revoke(ctx)
-	return errors.Join(revokeErr, lbctl.Remove(path))
+	return errors.Join(revokeErr, cli.Remove(path))
 }
 
 func whoami(ctx context.Context, path string) error {
-	creds, err := lbctl.Load(path)
+	creds, err := cli.Load(path)
 	if err != nil {
 		return err
 	}
 
-	// An oauth2 client sends the token as Authorization: Bearer.
-	httpClient := oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: creds.Token}))
 	users := adminv1connect.NewUserServiceClient(
-		connect.NewClient(connecthttp.NewTransport(httpClient, creds.Server)))
+		connect.NewClient(connecthttp.NewTransport(creds.HTTPClient(ctx), creds.Server)))
 	me, err := users.GetMe(ctx, &adminv1.GetMeRequest{})
 	if err != nil {
 		return err

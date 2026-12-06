@@ -10,7 +10,6 @@ import (
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
 	"github.com/appare45/load-balancer/internal/auth"
 	"github.com/appare45/load-balancer/internal/client"
-	"github.com/appare45/load-balancer/internal/cliproto"
 	"github.com/appare45/load-balancer/internal/conf"
 	"github.com/appare45/load-balancer/internal/domain"
 	"github.com/appare45/load-balancer/internal/httpx"
@@ -30,12 +29,17 @@ func Run(c conf.Conf, a *auth.Handler, targets target.Repository, domains domain
 	r.Get("/login", httpx.Handle(a.Login))
 	r.Get("/callback", httpx.Handle(a.Callback))
 	r.Post("/logout", httpx.Handle(a.Logout))
-	r.Post(cliproto.TokenPath, httpx.Handle(a.CLIToken))
-	r.Post(cliproto.LogoutPath, httpx.Handle(a.CLILogout))
 
+	r.Group(func(r chi.Router) {
+		r.Use(a.RecordClient)
+		server := connect.NewServer(hideInternalErrors())
+		adminv1connect.RegisterCLILoginServiceHandler(server, cliLoginService{auth: a})
+		connecthttp.Mount(r, server)
+	})
 	r.Group(func(r chi.Router) {
 		r.Use(a.RequireSignIn)
 		server := connect.NewServer(hideInternalErrors())
+		adminv1connect.RegisterCLISessionServiceHandler(server, cliSessionService{auth: a})
 		adminv1connect.RegisterUserServiceHandler(server, userService{auth: a})
 		adminv1connect.RegisterTargetServiceHandler(server, targetService{targets: targets})
 		adminv1connect.RegisterDomainServiceHandler(server, domainService{domains: domains})

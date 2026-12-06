@@ -16,6 +16,8 @@ import (
 // Principal is the signed-in user as seen by handlers behind RequireSignIn.
 type Principal struct {
 	UserID user.ID
+	// Session is the signed-in session the request came with.
+	Session *session.Session
 }
 
 // RequireSignIn answers unauthenticated to browsers that are not signed in, and
@@ -41,7 +43,7 @@ func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error
 	if err := h.touch(r, sess); err != nil {
 		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
-	return &Principal{UserID: sess.UserID}, nil
+	return &Principal{UserID: sess.UserID, Session: sess}, nil
 }
 
 // WWW-Authenticate challenges of a 401 (RFC 6750 §3).
@@ -74,7 +76,7 @@ func (h *Handler) authenticateBearer(r *http.Request, token string) (any, error)
 	if err := h.touch(r, sess); err != nil {
 		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
-	return &Principal{UserID: sess.UserID}, nil
+	return &Principal{UserID: sess.UserID, Session: sess}, nil
 }
 
 // internalError logs err and returns an internal error that does not tell the

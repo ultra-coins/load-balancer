@@ -2,19 +2,17 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"connectrpc.com/authn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/appare45/load-balancer/internal/auth/identity"
-	"github.com/appare45/load-balancer/internal/cliproto"
-	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
 )
@@ -95,7 +93,7 @@ func TestRequireSignInBearer(t *testing.T) {
 	})
 }
 
-func TestCLIToken(t *testing.T) {
+func TestStartCLISession(t *testing.T) {
 	good := identity.Identity{Issuer: "https://dex", Subject: "sub", Email: "a@example.com", EmailVerified: true}
 	verifyAs := func(id identity.Identity) identity.Verifier {
 		return func(_ context.Context, raw string) (identity.Identity, error) {
@@ -105,17 +103,16 @@ func TestCLIToken(t *testing.T) {
 			return id, nil
 		}
 	}
-	post := func(h *Handler, token string) *httptest.ResponseRecorder {
-		r := request(http.MethodPost, "/cli/token", "")
-		if token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
-		}
-		rec := httptest.NewRecorder()
-		httpx.Handle(h.CLIToken).ServeHTTP(rec, r)
-		return rec
+	// ctxFrom returns the context RecordClient gives a request from browser.
+	ctxFrom := func() context.Context {
+		var ctx context.Context
+		newHandler(&mockSessions{}).RecordClient(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			ctx = r.Context()
+		})).ServeHTTP(httptest.NewRecorder(), request(http.MethodPost, "/", ""))
+		return ctx
 	}
 
-	t.Run("exchanges a verified ID token for a CLI session token", func(t *testing.T) {
+	t.Run("exchanges a verified ID token for a CLI session issued to the client it came from", func(t *testing.T) {
 		m := &mockSessions{}
 		m.On("IssueCLI", user.ID("user-1"), browser).Return("cli-token", nil)
 		m.On("CLITTL").Return(time.Hour)
@@ -123,24 +120,21 @@ func TestCLIToken(t *testing.T) {
 		h.verify = verifyAs(good)
 		h.users = &fakeUsers{}
 
-		rec := post(h, "id-token")
+		token, ttl, err := h.StartCLISession(ctxFrom(), "id-token")
 
-		assert.Equal(t, http.StatusOK, rec.Code)
-		assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
-		var got cliproto.TokenResponse
-		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
-		assert.Equal(t, cliproto.TokenResponse{Token: "cli-token", ExpiresIn: 3600}, got)
+		require.NoError(t, err)
+		assert.Equal(t, "cli-token", token)
+		assert.Equal(t, time.Hour, ttl)
 		m.AssertExpectations(t)
 	})
 
-	t.Run("an ID token that is not accepted gets 401 and issues nothing", func(t *testing.T) {
+	t.Run("an ID token that is not accepted is a rejection and issues nothing", func(t *testing.T) {
 		unverified := good
 		unverified.EmailVerified = false
 		for name, tt := range map[string]struct {
 			verify identity.Verifier
 			token  string
 		}{
-			"no token":         {verifyAs(good), ""},
 			"invalid token":    {verifyAs(good), "other"},
 			"unverified email": {verifyAs(unverified), "id-token"},
 		} {
@@ -150,52 +144,37 @@ func TestCLIToken(t *testing.T) {
 				h.verify = tt.verify
 				h.users = &fakeUsers{}
 
-				rec := post(h, tt.token)
+				_, _, err := h.StartCLISession(ctxFrom(), tt.token)
 
-				assert.Equal(t, http.StatusUnauthorized, rec.Code)
+				assert.ErrorAs(t, err, new(identity.Rejection))
 				m.AssertNotCalled(t, "IssueCLI")
 			})
 		}
 	})
 }
 
-func TestCLILogout(t *testing.T) {
-	logoutWith := func(m *mockSessions, token string) *httptest.ResponseRecorder {
-		r := request(http.MethodPost, "/cli/logout", "")
-		if token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
-		}
-		rec := httptest.NewRecorder()
-		httpx.Handle(newHandler(m).CLILogout).ServeHTTP(rec, r)
-		return rec
+func TestEndCLISession(t *testing.T) {
+	ctxWith := func(s *session.Session) context.Context {
+		return authn.SetInfo(context.Background(), &Principal{UserID: s.UserID, Session: s})
 	}
 
-	t.Run("ends the CLI session the token names", func(t *testing.T) {
+	t.Run("ends the CLI session of the request", func(t *testing.T) {
 		m := &mockSessions{}
 		s := cliSession("id")
-		m.On("Find", "token").Return(s, nil)
 		m.On("SignOut", s).Return(nil)
 
-		rec := logoutWith(m, "token")
+		err := newHandler(m).EndCLISession(ctxWith(s))
 
-		assert.Equal(t, http.StatusNoContent, rec.Code)
+		require.NoError(t, err)
 		m.AssertExpectations(t)
 	})
 
-	t.Run("ends nothing for a token that is no CLI session, and still answers 204", func(t *testing.T) {
-		for name, setup := range map[string]func(m *mockSessions){
-			"unknown":           func(m *mockSessions) { m.On("Find", "token").Return(nil, session.ErrNotFound) },
-			"a browser session": func(m *mockSessions) { m.On("Find", "token").Return(signedIn("id"), nil) },
-		} {
-			t.Run(name, func(t *testing.T) {
-				m := &mockSessions{}
-				setup(m)
+	t.Run("a browser session is not ended", func(t *testing.T) {
+		m := &mockSessions{}
 
-				rec := logoutWith(m, "token")
+		err := newHandler(m).EndCLISession(ctxWith(signedIn("id")))
 
-				assert.Equal(t, http.StatusNoContent, rec.Code)
-				m.AssertNotCalled(t, "SignOut")
-			})
-		}
+		assert.ErrorIs(t, err, ErrNotCLISession)
+		m.AssertNotCalled(t, "SignOut")
 	})
 }
