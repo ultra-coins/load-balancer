@@ -27,7 +27,7 @@ func bearerRequest(token string) *http.Request {
 	return r
 }
 
-func apiSession(id string) *session.Session {
+func bearerSession(id string) *session.Session {
 	return &session.Session{ID: id, Scheme: session.SchemeBearer, UserID: "user-1"}
 }
 
@@ -38,7 +38,7 @@ func serveBearer(m *mockSessions, r *http.Request) *httptest.ResponseRecorder {
 func TestRequireSignInBearer(t *testing.T) {
 	t.Run("a signed-in API session passes its user on and is extended, without a cookie", func(t *testing.T) {
 		m := &mockSessions{}
-		s := apiSession("id")
+		s := bearerSession("id")
 		m.On("Find", "token").Return(s, nil)
 		m.On("Touch", s, browser).Return(nil, nil).Once()
 
@@ -84,7 +84,7 @@ func TestRequireSignInBearer(t *testing.T) {
 
 	t.Run("an API token sent as a cookie gets 401", func(t *testing.T) {
 		m := &mockSessions{}
-		m.On("Find", "token").Return(apiSession("id"), nil)
+		m.On("Find", "token").Return(bearerSession("id"), nil)
 
 		rec := serveBearer(m, request(http.MethodPost, "/", "token"))
 
@@ -114,7 +114,7 @@ func TestStartAPISession(t *testing.T) {
 
 	t.Run("exchanges a verified ID token for an API session issued to the client it came from", func(t *testing.T) {
 		m := &mockSessions{}
-		m.On("IssueAPI", user.ID("user-1"), browser).Return("api-token", nil)
+		m.On("IssueBearer", user.ID("user-1"), browser).Return("api-token", nil)
 		m.On("TTL").Return(time.Hour)
 		h := newHandler(m)
 		h.verify = verifyAs(good)
@@ -147,7 +147,7 @@ func TestStartAPISession(t *testing.T) {
 				_, _, err := h.StartAPISession(ctxFrom(), tt.token)
 
 				assert.ErrorAs(t, err, new(identity.Rejection))
-				m.AssertNotCalled(t, "IssueAPI")
+				m.AssertNotCalled(t, "IssueBearer")
 			})
 		}
 	})
@@ -160,7 +160,7 @@ func TestEndAPISession(t *testing.T) {
 
 	t.Run("ends the API session of the request", func(t *testing.T) {
 		m := &mockSessions{}
-		s := apiSession("id")
+		s := bearerSession("id")
 		m.On("SignOut", s).Return(nil)
 
 		err := newHandler(m).EndAPISession(ctxWith(s))

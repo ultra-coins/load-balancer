@@ -7,7 +7,7 @@ import (
 
 // Logout ends this browser's session, if any, and clears the cookie.
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) error {
-	sess, err := h.find(r)
+	sess, err := h.findCookieSession(r)
 	if err != nil {
 		return fmt.Errorf("loading session: %w", err)
 	}

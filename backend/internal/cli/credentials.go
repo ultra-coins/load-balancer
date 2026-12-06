@@ -11,6 +11,9 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
+// commandName is the name of the CLI.
+const commandName = "lbctl"
+
 // keyringService is the service the tokens are kept under in the keyring, one
 // per server.
 const keyringService = "load-balancer-cli"
@@ -20,7 +23,7 @@ const keyringService = "load-balancer-cli"
 const keyringTimeout = 60 * time.Second
 
 // ErrNotLoggedIn is returned when there are no stored credentials.
-var ErrNotLoggedIn = errors.New("not logged in; run `lbctl login`")
+var ErrNotLoggedIn = errors.New("not logged in; run `" + commandName + " login`")
 
 // Credentials are what a login leaves: the bearer token of the CLI session
 // admin issued.
@@ -36,7 +39,7 @@ func DefaultPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "lbctl", "credentials.json"), nil
+	return filepath.Join(dir, commandName, "credentials.json"), nil
 }
 
 // Load reads the credentials at path, or returns ErrNotLoggedIn.

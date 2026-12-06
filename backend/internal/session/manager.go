@@ -102,9 +102,9 @@ func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue st
 	return value, nil
 }
 
-// IssueAPI stores a signed-in API session for the user and returns its bearer
+// IssueBearer stores a signed-in API session for the user and returns its bearer
 // token.
-func (m *Manager) IssueAPI(userID user.ID, c Client) (token string, err error) {
+func (m *Manager) IssueBearer(userID user.ID, c Client) (token string, err error) {
 	m.sweep()
 	token = randomString()
 	now := time.Now()

@@ -42,7 +42,7 @@ func (h *Handler) StartAPISession(ctx context.Context, idToken string) (token st
 	if err != nil {
 		return "", 0, err
 	}
-	token, err = h.sessions.IssueAPI(userID, clientFrom(ctx))
+	token, err = h.sessions.IssueBearer(userID, clientFrom(ctx))
 	if err != nil {
 		return "", 0, fmt.Errorf("issuing API session: %w", err)
 	}

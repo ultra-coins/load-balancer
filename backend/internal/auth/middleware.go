@@ -33,7 +33,7 @@ func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error
 	if raw, ok := authn.BearerToken(r); ok {
 		return h.authenticateBearer(r, raw)
 	}
-	sess, err := h.find(r)
+	sess, err := h.findCookieSession(r)
 	if err != nil {
 		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}

@@ -56,7 +56,7 @@ func (m *mockSessions) TakeAuth(s *session.Session, state string) (*session.Pend
 	return p, args.Bool(1), args.Error(2)
 }
 
-func (m *mockSessions) IssueAPI(userID user.ID, c session.Client) (string, error) {
+func (m *mockSessions) IssueBearer(userID user.ID, c session.Client) (string, error) {
 	args := m.Called(userID, c)
 	return args.String(0), args.Error(1)
 }
