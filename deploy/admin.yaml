@@ -34,7 +34,7 @@ spec:
       # スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
-          image: ghcr.io/appare45/load-balancer-migrate:latest # {"$imagepolicy": "load-balancer:migrate"}
+          image: ghcr.io/appare45/load-balancer-migrate:latest@sha256:786d5234634e8a2faa5baadc5dd06b820aa4900aeba83a5783f54c7ef6c84f6b # {"$imagepolicy": "load-balancer:migrate"}
           args:
             - migrate
             - apply
