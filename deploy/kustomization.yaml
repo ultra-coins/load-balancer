@@ -7,3 +7,4 @@ resources:
   - admin.yaml
   - xds.yaml
   - envoy.yaml
+  - image-automation.yaml
