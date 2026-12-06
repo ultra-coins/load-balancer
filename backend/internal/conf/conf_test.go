@@ -7,7 +7,6 @@ func setRequired(t *testing.T) {
 	t.Setenv("DB_DSN", "x")
 	t.Setenv("OIDC_ISSUER", "x")
 	t.Setenv("OIDC_CLIENT_ID", "x")
-	t.Setenv("OIDC_CLIENT_SECRET", "x")
 	t.Setenv("PUBLIC_URL", "http://localhost:4000")
 }
 

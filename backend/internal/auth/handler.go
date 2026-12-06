@@ -30,8 +30,9 @@ type Handler struct {
 	sessions sessionManager
 	users    user.Repository
 	oauth2   oauth2.Config
-	verifier *oidc.IDTokenVerifier
-	secure   bool
+	// verify checks the ID tokens of browser logins and of CLI bearer tokens.
+	verify verifyFunc
+	secure bool
 }
 
 // New discovers the provider and returns a handler for its login flow.
@@ -44,13 +45,12 @@ func New(ctx context.Context, c conf.Conf, sessions *session.Manager, users user
 		sessions: sessions,
 		users:    users,
 		oauth2: oauth2.Config{
-			ClientID:     c.OIDC.ClientID,
-			ClientSecret: c.OIDC.ClientSecret,
-			RedirectURL:  c.RedirectURL(),
-			Endpoint:     provider.Endpoint(),
-			Scopes:       []string{oidc.ScopeOpenID, oidc.ScopeEmail},
+			ClientID:    c.OIDC.ClientID,
+			RedirectURL: c.RedirectURL(),
+			Endpoint:    provider.Endpoint(),
+			Scopes:      []string{oidc.ScopeOpenID, oidc.ScopeEmail},
 		},
-		verifier: provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID}),
-		secure:   c.Secure(),
+		verify: verifyWith(provider.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID})),
+		secure: c.Secure(),
 	}, nil
 }

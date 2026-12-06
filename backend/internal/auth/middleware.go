@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"connectrpc.com/authn"
 	"connectrpc.com/connect"
@@ -24,9 +25,12 @@ func (h *Handler) RequireSignIn(next http.Handler) http.Handler {
 	return authn.NewMiddleware(h.authenticate).Wrap(h.refreshCookieOnSuccess(next))
 }
 
-// authenticate returns the Principal of the signed-in session of r and extends
-// the session.
-func (h *Handler) authenticate(_ context.Context, r *http.Request) (any, error) {
+// authenticate returns the Principal of the bearer token of r, or else of its
+// signed-in session, which it extends.
+func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error) {
+	if raw, ok := bearerToken(r); ok {
+		return h.authenticateBearer(ctx, r, raw)
+	}
 	sess, err := h.find(r)
 	if err != nil {
 		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
@@ -38,6 +42,35 @@ func (h *Handler) authenticate(_ context.Context, r *http.Request) (any, error) 
 		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
 	return &Principal{UserID: sess.UserID}, nil
+}
+
+// bearerToken returns the token of an Authorization: Bearer header.
+func bearerToken(r *http.Request) (string, bool) {
+	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	token = strings.TrimSpace(token)
+	return token, ok && strings.EqualFold(scheme, "Bearer") && token != ""
+}
+
+// authenticateBearer returns the Principal of the CLI ID token raw.
+func (h *Handler) authenticateBearer(ctx context.Context, r *http.Request, raw string) (any, error) {
+	id, err := h.verify(ctx, raw)
+	if err != nil {
+		return nil, bearerError(r, err)
+	}
+	userID, err := h.userOf(id)
+	if err != nil {
+		return nil, bearerError(r, err)
+	}
+	return &Principal{UserID: userID}, nil
+}
+
+// bearerError answers a rejected token as unauthenticated and any other error
+// as internal.
+func bearerError(r *http.Request, err error) error {
+	if rej, ok := errors.AsType[rejection](err); ok {
+		return authn.Errorf("%s", string(rej))
+	}
+	return internalError(r, err)
 }
 
 // internalError logs err and returns an internal error that does not tell the

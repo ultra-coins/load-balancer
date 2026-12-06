@@ -45,9 +45,9 @@ type DBConf struct {
 }
 
 type OIDCConf struct {
-	Issuer       string `env:"OIDC_ISSUER,required"`
-	ClientID     string `env:"OIDC_CLIENT_ID,required"`
-	ClientSecret string `env:"OIDC_CLIENT_SECRET,required"`
+	Issuer string `env:"OIDC_ISSUER,required"`
+	// ClientID is the public client shared by the browser login and the CLI.
+	ClientID string `env:"OIDC_CLIENT_ID,required"`
 }
 
 // Secure reports whether PublicURL is https.

@@ -76,11 +76,6 @@ spec:
               value: https://dex.dev3.appare45.com
             - name: OIDC_CLIENT_ID
               value: load-balancer
-            - name: OIDC_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: load-balancer-oidc
-                  key: client-secret
             # envoy-gateway(Pod CIDR は Cilium cluster-pool の 10.0.0.0/8)からの X-Forwarded-For を信頼する
             - name: TRUSTED_PROXIES
               value: 10.0.0.0/8
