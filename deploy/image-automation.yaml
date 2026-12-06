@@ -1,0 +1,109 @@
+# main の latest イメージの digest を追従し、deploy/ の image を digest 付きに書き換えて main へ push する。
+# 書き込みの対象は下の ImageUpdateAutomation の path(./deploy)だけ。
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: admin
+  namespace: load-balancer
+spec:
+  image: ghcr.io/appare45/load-balancer-admin
+  interval: 5m
+  secretRef:
+    name: load-balancer-ghcr
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: admin
+  namespace: load-balancer
+spec:
+  imageRepositoryRef:
+    name: admin
+  filterTags:
+    pattern: '^latest$'
+  policy:
+    alphabetical:
+      order: asc
+  digestReflectionPolicy: Always
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: xds
+  namespace: load-balancer
+spec:
+  image: ghcr.io/appare45/load-balancer-xds
+  interval: 5m
+  secretRef:
+    name: load-balancer-ghcr
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: xds
+  namespace: load-balancer
+spec:
+  imageRepositoryRef:
+    name: xds
+  filterTags:
+    pattern: '^latest$'
+  policy:
+    alphabetical:
+      order: asc
+  digestReflectionPolicy: Always
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: migrate
+  namespace: load-balancer
+spec:
+  image: ghcr.io/appare45/load-balancer-migrate
+  interval: 5m
+  secretRef:
+    name: load-balancer-ghcr
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: migrate
+  namespace: load-balancer
+spec:
+  imageRepositoryRef:
+    name: migrate
+  filterTags:
+    pattern: '^latest$'
+  policy:
+    alphabetical:
+      order: asc
+  digestReflectionPolicy: Always
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: load-balancer
+  namespace: load-balancer
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: load-balancer
+    namespace: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: fluxcdbot@users.noreply.github.com
+      messageTemplate: 'deploy: {{range .Changed.Changes}}{{.OldValue}} -> {{.NewValue}} {{end}}'
+    push:
+      branch: main
+  update:
+    path: ./deploy
+    strategy: Setters
