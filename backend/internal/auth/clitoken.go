@@ -9,17 +9,10 @@ import (
 	"connectrpc.com/authn"
 
 	"github.com/appare45/load-balancer/internal/auth/identity"
+	"github.com/appare45/load-balancer/internal/cliproto"
 	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/appare45/load-balancer/internal/session"
 )
-
-// CLITokenResponse is what CLIToken answers.
-type CLITokenResponse struct {
-	// Token is the bearer token of the new CLI session.
-	Token string `json:"token"`
-	// ExpiresIn is how many seconds the session is kept while idle.
-	ExpiresIn int `json:"expires_in"`
-}
 
 // CLIToken exchanges the ID token a CLI got from the provider, sent as a
 // bearer token, for the bearer token of a new CLI session.
@@ -43,7 +36,7 @@ func (h *Handler) CLIToken(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	return json.NewEncoder(w).Encode(CLITokenResponse{Token: token, ExpiresIn: int(h.sessions.CLITTL().Seconds())})
+	return json.NewEncoder(w).Encode(cliproto.TokenResponse{Token: token, ExpiresIn: int(h.sessions.CLITTL().Seconds())})
 }
 
 // CLILogout ends the CLI session the bearer token names, if any.

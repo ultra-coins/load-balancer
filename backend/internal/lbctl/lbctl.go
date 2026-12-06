@@ -1,6 +1,6 @@
-// Package cli signs the CLI in with the OAuth 2.0 device authorization
+// Package lbctl is the client side of the CLI: it signs lbctl in with the OAuth 2.0 device authorization
 // grant (RFC 8628) and keeps the resulting credentials on disk.
-package cli
+package lbctl
 
 import (
 	"context"
@@ -16,6 +16,8 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+
+	"github.com/appare45/load-balancer/internal/cliproto"
 )
 
 // RequireHTTPS returns an error unless rawURL is an https URL. Tokens cross
@@ -77,7 +79,7 @@ func Login(ctx context.Context, out io.Writer, server, issuer, clientID string) 
 
 // exchange trades the ID token for a CLI session at server.
 func exchange(ctx context.Context, server, idToken string) (*Credentials, error) {
-	resp, err := post(ctx, server, "/cli/token", idToken)
+	resp, err := post(ctx, server, cliproto.TokenPath, idToken)
 	if err != nil {
 		return nil, err
 	}
@@ -85,9 +87,7 @@ func exchange(ctx context.Context, server, idToken string) (*Credentials, error)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("exchanging id_token: %s", resp.Status)
 	}
-	var body struct {
-		Token string `json:"token"`
-	}
+	var body cliproto.TokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Token == "" {
 		return nil, errors.New("exchanging id_token: no token in response")
 	}
@@ -96,7 +96,7 @@ func exchange(ctx context.Context, server, idToken string) (*Credentials, error)
 
 // Revoke ends the CLI session at the server.
 func (c *Credentials) Revoke(ctx context.Context) error {
-	resp, err := post(ctx, c.Server, "/cli/logout", c.Token)
+	resp, err := post(ctx, c.Server, cliproto.LogoutPath, c.Token)
 	if err != nil {
 		return err
 	}

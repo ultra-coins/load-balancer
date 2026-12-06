@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/appare45/load-balancer/internal/auth/identity"
+	"github.com/appare45/load-balancer/internal/cliproto"
 	"github.com/appare45/load-balancer/internal/httpx"
 	"github.com/appare45/load-balancer/internal/session"
 	"github.com/appare45/load-balancer/internal/user"
@@ -126,9 +127,9 @@ func TestCLIToken(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
-		var got CLITokenResponse
+		var got cliproto.TokenResponse
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
-		assert.Equal(t, CLITokenResponse{Token: "cli-token", ExpiresIn: 3600}, got)
+		assert.Equal(t, cliproto.TokenResponse{Token: "cli-token", ExpiresIn: 3600}, got)
 		m.AssertExpectations(t)
 	})
 

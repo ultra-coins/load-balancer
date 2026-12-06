@@ -15,7 +15,7 @@ import (
 
 	adminv1 "github.com/appare45/load-balancer/gen/admin/v1"
 	"github.com/appare45/load-balancer/gen/admin/v1/adminv1connect"
-	"github.com/appare45/load-balancer/internal/auth/cli"
+	"github.com/appare45/load-balancer/internal/lbctl"
 )
 
 const usage = `usage: lbctl <command>
@@ -38,7 +38,7 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%s", usage)
 	}
-	path, err := cli.DefaultPath()
+	path, err := lbctl.DefaultPath()
 	if err != nil {
 		return err
 	}
@@ -68,13 +68,13 @@ func login(ctx context.Context, path string, args []string) error {
 	}
 	if !*insecure {
 		for _, u := range []string{*server, *issuer} {
-			if err := cli.RequireHTTPS(u); err != nil {
+			if err := lbctl.RequireHTTPS(u); err != nil {
 				return err
 			}
 		}
 	}
 
-	creds, err := cli.Login(ctx, os.Stderr, *server, *issuer, *clientID)
+	creds, err := lbctl.Login(ctx, os.Stderr, *server, *issuer, *clientID)
 	if err != nil {
 		return err
 	}
@@ -86,19 +86,19 @@ func login(ctx context.Context, path string, args []string) error {
 }
 
 func logout(ctx context.Context, path string) error {
-	creds, err := cli.Load(path)
-	if errors.Is(err, cli.ErrNotLoggedIn) {
+	creds, err := lbctl.Load(path)
+	if errors.Is(err, lbctl.ErrNotLoggedIn) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 	revokeErr := creds.Revoke(ctx)
-	return errors.Join(revokeErr, cli.Remove(path))
+	return errors.Join(revokeErr, lbctl.Remove(path))
 }
 
 func whoami(ctx context.Context, path string) error {
-	creds, err := cli.Load(path)
+	creds, err := lbctl.Load(path)
 	if err != nil {
 		return err
 	}
