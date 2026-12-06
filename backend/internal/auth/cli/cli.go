@@ -8,12 +8,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
+
+// RequireHTTPS returns an error unless rawURL is an https URL. Tokens cross
+// these URLs (RFC 8628 §3.1 requires TLS).
+func RequireHTTPS(rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return fmt.Errorf("%q is not an https URL; pass --insecure to allow http", rawURL)
+	}
+	return nil
+}
 
 // ErrNotLoggedIn is returned when there are no stored credentials.
 var ErrNotLoggedIn = errors.New("not logged in; run `lbctl login`")

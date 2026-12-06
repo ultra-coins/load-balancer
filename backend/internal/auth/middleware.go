@@ -36,12 +36,26 @@ func (h *Handler) authenticate(ctx context.Context, r *http.Request) (any, error
 		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}
 	if sess == nil || !sess.SignedIn() {
-		return nil, authn.Errorf("not signed in")
+		return nil, unauthenticated(challengeBearer, "not signed in")
 	}
 	if err := h.touch(r, sess); err != nil {
 		return nil, internalError(r, fmt.Errorf("extending session: %w", err))
 	}
 	return &Principal{UserID: sess.UserID}, nil
+}
+
+// WWW-Authenticate challenges of a 401 (RFC 6750 §3).
+const (
+	challengeBearer       = "Bearer"
+	challengeInvalidToken = `Bearer error="invalid_token"`
+)
+
+// unauthenticated returns the error that answers 401, with the challenge that
+// tells the client to send a bearer token.
+func unauthenticated(challenge, format string, args ...any) error {
+	err := authn.Errorf(format, args...)
+	err.Meta().Set("WWW-Authenticate", challenge)
+	return err
 }
 
 // authenticateBearer returns the Principal of the CLI ID token raw.
@@ -61,7 +75,7 @@ func (h *Handler) authenticateBearer(ctx context.Context, r *http.Request, raw s
 // as internal.
 func bearerError(r *http.Request, err error) error {
 	if rej, ok := errors.AsType[identity.Rejection](err); ok {
-		return authn.Errorf("%s", string(rej))
+		return unauthenticated(challengeInvalidToken, "%s", string(rej))
 	}
 	return internalError(r, err)
 }

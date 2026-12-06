@@ -20,6 +20,7 @@ staticClients:
     redirectURIs:
       - http://127.0.0.1:5555/callback
       - http://localhost:4000/callback
+      - /dex/device/callback
 
 enablePasswordDB: true
 staticPasswords:

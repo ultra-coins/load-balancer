@@ -67,6 +67,7 @@ func TestRequireSignIn(t *testing.T) {
 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code)
 		assert.Contains(t, rec.Body.String(), `"code":"unauthenticated"`)
+		assert.Equal(t, challengeBearer, rec.Header().Get("WWW-Authenticate"))
 		assert.Empty(t, rec.Result().Cookies())
 	})
 

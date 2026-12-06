@@ -77,6 +77,7 @@ func TestRequireSignInBearer(t *testing.T) {
 				rec := serveBearer(tt.verify, users, bearerRequest(tt.token))
 
 				assert.Equal(t, http.StatusUnauthorized, rec.Code)
+				assert.Equal(t, challengeInvalidToken, rec.Header().Get("WWW-Authenticate"))
 				assert.Zero(t, users.upserts)
 			})
 		}
