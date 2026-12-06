@@ -65,7 +65,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: admin
-          image: ghcr.io/appare45/load-balancer-admin:latest@sha256:ffb8d8405c0860477178c76000ba189067cbe8cca2a5ea42d93443f3f35ec532 # {"$imagepolicy": "load-balancer:admin"}
+          image: ghcr.io/appare45/load-balancer-admin:latest@sha256:f1e819a3dc8aca285cfba97f4c69c81235a3371e232ee8bc9a240cb6c6ae3e1e # {"$imagepolicy": "load-balancer:admin"}
           env:
             # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
