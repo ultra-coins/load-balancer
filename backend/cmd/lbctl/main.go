@@ -59,7 +59,7 @@ func run(ctx context.Context, args []string) error {
 const (
 	defaultServer   = "https://lb-stg-admin.dev3.appare45.com"
 	defaultIssuer   = "https://dex.dev3.appare45.com"
-	defaultClientID = "lb-stg"
+	defaultClientID = "load-balancer"
 )
 
 func login(ctx context.Context, path string, args []string) error {
