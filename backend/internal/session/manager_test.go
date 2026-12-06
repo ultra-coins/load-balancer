@@ -15,7 +15,6 @@ import (
 
 const (
 	ttl        = time.Hour
-	cliTTL     = 24 * time.Hour
 	pendingTTL = 10 * time.Minute
 	// tolerance is the allowed difference between a clock time and its expected value.
 	tolerance = 5 * time.Second
@@ -28,7 +27,7 @@ var (
 
 func newManager() (*Manager, *mockRepository) {
 	repo := &mockRepository{}
-	return NewManager(repo, conf.SessionConf{TTL: ttl, CLITTL: cliTTL, PendingTTL: pendingTTL}), repo
+	return NewManager(repo, conf.SessionConf{TTL: ttl, PendingTTL: pendingTTL}), repo
 }
 
 // near matches a time within tolerance of want.
@@ -80,17 +79,6 @@ func TestTouch(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, changed, "the same client is not a change")
 		assert.WithinDuration(t, time.Now().Add(ttl), s.ExpiresAt, tolerance)
-		repo.AssertExpectations(t)
-	})
-
-	t.Run("a CLI session is extended by the CLI TTL", func(t *testing.T) {
-		m, repo := newManager()
-		s := &Session{ID: "id", Kind: KindCLI, Client: browser}
-		repo.On("TouchSession", "id", near(time.Now().Add(cliTTL)), browser).Return(nil)
-
-		_, err := m.Touch(s, browser)
-
-		require.NoError(t, err)
 		repo.AssertExpectations(t)
 	})
 
@@ -218,5 +206,5 @@ func TestIssueCLI(t *testing.T) {
 	assert.Equal(t, hash(token), stored.ID, "the store has the hash of the token")
 	assert.Equal(t, KindCLI, stored.Kind)
 	assert.Equal(t, user.ID("user-1"), stored.UserID)
-	assert.WithinDuration(t, time.Now().Add(cliTTL), stored.ExpiresAt, tolerance)
+	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }

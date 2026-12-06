@@ -20,18 +20,8 @@ func NewManager(repo Repository, c conf.SessionConf) *Manager {
 	return &Manager{repo: repo, conf: c}
 }
 
-// TTL is the idle lifetime of a browser session and of its cookie.
-func (m *Manager) TTL() time.Duration { return m.ttl(KindBrowser) }
-
-// CLITTL is the idle lifetime of a CLI session.
-func (m *Manager) CLITTL() time.Duration { return m.ttl(KindCLI) }
-
-func (m *Manager) ttl(k Kind) time.Duration {
-	if k == KindCLI {
-		return m.conf.CLITTL
-	}
-	return m.conf.TTL
-}
+// TTL is the idle lifetime of a session and of its cookie.
+func (m *Manager) TTL() time.Duration { return m.conf.TTL }
 
 // Find returns the live session for cookieValue, or ErrNotFound. It changes
 // nothing.
@@ -49,7 +39,7 @@ func (m *Manager) Touch(s *Session, c Client) (changed *Client, err error) {
 		prev := s.Client
 		changed = &prev
 	}
-	expiresAt := time.Now().Add(m.ttl(s.Kind))
+	expiresAt := time.Now().Add(m.conf.TTL)
 	if err := m.repo.TouchSession(s.ID, expiresAt, c); err != nil {
 		return nil, err
 	}
@@ -123,7 +113,7 @@ func (m *Manager) IssueCLI(userID user.ID, c Client) (token string, err error) {
 		Kind:      KindCLI,
 		UserID:    userID,
 		Client:    c,
-		ExpiresAt: now.Add(m.conf.CLITTL),
+		ExpiresAt: now.Add(m.conf.TTL),
 		CreatedAt: now,
 	}
 	if err := m.repo.CreateSession(s); err != nil {

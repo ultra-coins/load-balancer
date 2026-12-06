@@ -61,10 +61,6 @@ func (m *mockSessions) IssueCLI(userID user.ID, c session.Client) (string, error
 	return args.String(0), args.Error(1)
 }
 
-func (m *mockSessions) CLITTL() time.Duration {
-	return m.Called().Get(0).(time.Duration)
-}
-
 func (m *mockSessions) TTL() time.Duration {
 	return m.Called().Get(0).(time.Duration)
 }

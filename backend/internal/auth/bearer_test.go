@@ -115,7 +115,7 @@ func TestStartCLISession(t *testing.T) {
 	t.Run("exchanges a verified ID token for a CLI session issued to the client it came from", func(t *testing.T) {
 		m := &mockSessions{}
 		m.On("IssueCLI", user.ID("user-1"), browser).Return("cli-token", nil)
-		m.On("CLITTL").Return(time.Hour)
+		m.On("TTL").Return(time.Hour)
 		h := newHandler(m)
 		h.verify = verifyAs(good)
 		h.users = &fakeUsers{}

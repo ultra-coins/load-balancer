@@ -46,7 +46,7 @@ func (h *Handler) StartCLISession(ctx context.Context, idToken string) (token st
 	if err != nil {
 		return "", 0, fmt.Errorf("issuing CLI session: %w", err)
 	}
-	return token, h.sessions.CLITTL(), nil
+	return token, h.sessions.TTL(), nil
 }
 
 // EndCLISession ends the session of a request behind RequireSignIn, which

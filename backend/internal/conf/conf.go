@@ -22,10 +22,8 @@ type Conf struct {
 }
 
 type SessionConf struct {
-	// TTL is how long an idle browser session is kept.
+	// TTL is how long an idle session is kept.
 	TTL time.Duration `env:"SESSION_TTL" envDefault:"12h"`
-	// CLITTL is how long an idle CLI session is kept.
-	CLITTL time.Duration `env:"SESSION_CLI_TTL" envDefault:"720h"`
 	// PendingTTL is how long a started authorization may take to come back.
 	PendingTTL time.Duration `env:"SESSION_PENDING_TTL" envDefault:"10m"`
 }

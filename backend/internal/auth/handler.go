@@ -23,7 +23,6 @@ type sessionManager interface {
 	SignIn(old *session.Session, userID user.ID, c session.Client) (cookieValue string, err error)
 	SignOut(s *session.Session) error
 	IssueCLI(userID user.ID, c session.Client) (token string, err error)
-	CLITTL() time.Duration
 	StartAuth(s *session.Session) (*session.PendingAuth, error)
 	TakeAuth(s *session.Session, state string) (*session.PendingAuth, bool, error)
 	TTL() time.Duration
