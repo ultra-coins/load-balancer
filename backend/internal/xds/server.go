@@ -6,6 +6,7 @@ import (
 	"net"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
@@ -23,11 +24,12 @@ import (
 	"github.com/appare45/load-balancer/internal/conf"
 )
 
-// Run serves the snapshots in snapshotCache on c.Port until ctx is canceled
-// or serving fails. The gRPC health service reports SERVING once ready is
-// closed.
+// Run serves the snapshots in snapshotCache on c.Port over mutual TLS, and the
+// gRPC health service in plaintext on c.HealthPort, until ctx is canceled or
+// serving fails. The health service reports SERVING once ready is closed.
 func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache, ready <-chan struct{}) error {
 	grpcServer := grpc.NewServer(
+		grpc.Creds(credentials.NewTLS(mutualTLSConfig(c.TLS))),
 		grpc.MaxConcurrentStreams(c.GRPC.MaxConcurrentStreams),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
 			Time:    c.GRPC.KeepaliveTime,
@@ -42,7 +44,8 @@ func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache,
 
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
-	healthpb.RegisterHealthServer(grpcServer, healthServer)
+	healthGRPC := grpc.NewServer()
+	healthpb.RegisterHealthServer(healthGRPC, healthServer)
 	go func() {
 		select {
 		case <-ready:
@@ -51,16 +54,29 @@ func Run(ctx context.Context, c conf.XDSConf, snapshotCache cache.SnapshotCache,
 		}
 	}()
 
-	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", fmt.Sprintf(":%d", c.Port))
+	lc := &net.ListenConfig{}
+	lis, err := lc.Listen(ctx, "tcp", fmt.Sprintf(":%d", c.Port))
 	if err != nil {
+		return err
+	}
+	healthLis, err := lc.Listen(ctx, "tcp", fmt.Sprintf(":%d", c.HealthPort))
+	if err != nil {
+		_ = lis.Close()
 		return err
 	}
 
 	go func() {
 		<-ctx.Done()
 		grpcServer.GracefulStop()
+		healthGRPC.GracefulStop()
 	}()
-	return grpcServer.Serve(lis)
+	errs := make(chan error, 2)
+	go func() { errs <- healthGRPC.Serve(healthLis) }()
+	go func() { errs <- grpcServer.Serve(lis) }()
+	err = <-errs
+	grpcServer.Stop()
+	healthGRPC.Stop()
+	return err
 }
 
 func register(grpcServer *grpc.Server, srv server.Server) {

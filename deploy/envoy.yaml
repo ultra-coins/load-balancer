@@ -37,6 +37,23 @@ data:
         - name: xds_cluster
           type: STRICT_DNS
           connect_timeout: 1s
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+              sni: load-balancer-xds.load-balancer.svc.cluster.local
+              common_tls_context:
+                tls_params: { tls_minimum_protocol_version: TLSv1_3, tls_maximum_protocol_version: TLSv1_3 }
+                tls_certificate_sds_secret_configs:
+                  - name: client_cert
+                    sds_config:
+                      resource_api_version: V3
+                      path_config_source: { path: /etc/envoy/sds-client-cert.yaml }
+                validation_context_sds_secret_config:
+                  name: xds_ca
+                  sds_config:
+                    resource_api_version: V3
+                    path_config_source: { path: /etc/envoy/sds-ca.yaml }
           typed_extension_protocol_options:
             envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
               "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
@@ -49,6 +66,22 @@ data:
                   - endpoint:
                       address:
                         socket_address: { address: load-balancer-xds.load-balancer.svc.cluster.local, port_value: 18000 }
+  sds-client-cert.yaml: |
+    resources:
+      - "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
+        name: client_cert
+        tls_certificate:
+          certificate_chain: { filename: /etc/envoy-tls/tls.crt }
+          private_key: { filename: /etc/envoy-tls/tls.key }
+  sds-ca.yaml: |
+    resources:
+      - "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
+        name: xds_ca
+        validation_context:
+          trusted_ca: { filename: /etc/envoy-tls/ca.crt }
+          match_typed_subject_alt_names:
+            - san_type: DNS
+              matcher: { exact: load-balancer-xds.load-balancer.svc.cluster.local }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -107,10 +140,16 @@ spec:
             - name: config
               mountPath: /etc/envoy
               readOnly: true
+            - name: xds-client
+              mountPath: /etc/envoy-tls
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: load-balancer-envoy
+        - name: xds-client
+          secret:
+            secretName: load-balancer-envoy-xds-client
 ---
 # envoy の egress を、xds・DNS・クラスタ外に限る。kube-apiserver と 192.168.0.0/16 は拒否する
 apiVersion: cilium.io/v2

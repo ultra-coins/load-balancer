@@ -21,13 +21,28 @@ type XDSConf struct {
 	HostSuffix string `env:"XDS_HOST_SUFFIX" envDefault:"lb.local"`
 	// ListenerPort is where envoy accepts the proxied traffic.
 	ListenerPort uint32 `env:"XDS_LISTENER_PORT" envDefault:"10000"`
+	// HealthPort is where the plaintext gRPC health service listens, for
+	// probes that cannot present a client certificate.
+	HealthPort uint `env:"XDS_HEALTH_PORT" envDefault:"18001"`
 
 	// PollInterval is how often the sites are read from the database.
 	PollInterval time.Duration `env:"XDS_POLL_INTERVAL" envDefault:"5s"`
 	DB           DBConf
 
+	// TLS authenticates the management server and its clients.
+	TLS TLSConf
+
 	// GRPC bounds the streams and connections of the management server.
 	GRPC GRPCConf
+}
+
+// TLSConf locates the PEM files of the mutual TLS of the management server.
+// The files are read on every handshake, so a renewed certificate is used
+// without a restart.
+type TLSConf struct {
+	CertFile     string `env:"XDS_TLS_CERT_FILE,required"`
+	KeyFile      string `env:"XDS_TLS_KEY_FILE,required"`
+	ClientCAFile string `env:"XDS_TLS_CLIENT_CA_FILE,required"`
 }
 
 // GRPCConf configures the gRPC server of the management server.
