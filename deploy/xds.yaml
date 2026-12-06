@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: xds
-          image: ghcr.io/appare45/load-balancer-xds:latest@sha256:157e625eab46da4324531570ca94d63f67793b88a1874e5eb6e443e96a6c0caa # {"$imagepolicy": "load-balancer:xds"}
+          image: ghcr.io/appare45/load-balancer-xds:latest@sha256:ce9d3cf7ad043308986e581242f38bc9d16ccc42f8cdf01aa72bef1f816316b8 # {"$imagepolicy": "load-balancer:xds"}
           env:
             # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
