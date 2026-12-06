@@ -204,7 +204,7 @@ func TestIssueAPI(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, stored)
 	assert.Equal(t, hash(token), stored.ID, "the store has the hash of the token")
-	assert.Equal(t, KindAPI, stored.Kind)
+	assert.Equal(t, SchemeBearer, stored.Scheme)
 	assert.Equal(t, user.ID("user-1"), stored.UserID)
 	assert.WithinDuration(t, time.Now().Add(ttl), stored.ExpiresAt, tolerance)
 }

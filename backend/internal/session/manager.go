@@ -53,7 +53,7 @@ func (m *Manager) Create(c Client) (*Session, string, error) {
 	m.sweep()
 	value := randomString()
 	now := time.Now()
-	s := &Session{ID: hash(value), Kind: KindBrowser, Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
+	s := &Session{ID: hash(value), Scheme: SchemeCookie, Client: c, ExpiresAt: now.Add(m.conf.TTL), CreatedAt: now}
 	if err := m.repo.CreateSession(s); err != nil {
 		return nil, "", err
 	}
@@ -90,7 +90,7 @@ func (m *Manager) SignIn(old *Session, userID user.ID, c Client) (cookieValue st
 	now := time.Now()
 	s := &Session{
 		ID:        hash(value),
-		Kind:      KindBrowser,
+		Scheme:    SchemeCookie,
 		UserID:    userID,
 		Client:    c,
 		ExpiresAt: now.Add(m.conf.TTL),
@@ -110,7 +110,7 @@ func (m *Manager) IssueAPI(userID user.ID, c Client) (token string, err error) {
 	now := time.Now()
 	s := &Session{
 		ID:        hash(token),
-		Kind:      KindAPI,
+		Scheme:    SchemeBearer,
 		UserID:    userID,
 		Client:    c,
 		ExpiresAt: now.Add(m.conf.TTL),

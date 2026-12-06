@@ -1,7 +1,7 @@
-h1:TaafljikgsdUeFMew8bKtMwbySwRhFIWt5j5JZgqdKQ=
+h1:17faKd5IIDN9V7+TkMh0RLIIuoE5ofMzYgAza96ugbw=
 20261202045931_init.sql h1:Qfcge+glS6J1rUsOcbEOtdHTAZs3gSQxvcIS73Kl4DE=
 20261202062154_add_targets.sql h1:j65R/CmJT5oaDgGRw+eU0EsrvquMkgGWsym4sqXj8wM=
 20261202070120_add_domains.sql h1:llto33Pi9A+UUyxMVjIzPSvdGEFdibohGW4Ks3mrXKU=
 20261202092608_add_routes.sql h1:ZWQru2TyHp3SIBIC2ha5jiFcAphY61LSnoxMUXG+6oA=
 20261202095321_route_unique_per_domain.sql h1:jN+A56MPaZ0kOLxzV1fBPDcjfbG/b3beX8TP5GwNZFo=
-20261206093414_add_session_kind.sql h1:Nq3lI0tO2VYSGJ+l8D49kGCPGH38pqYe9upcSj7rsds=
+20261206100343_add_session_scheme.sql h1:E8SiLZoE7jBQlAC+pu0qqhxxnnS6Lhx+FsdF0nG4Ctc=

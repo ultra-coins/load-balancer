@@ -28,7 +28,7 @@ func bearerRequest(token string) *http.Request {
 }
 
 func apiSession(id string) *session.Session {
-	return &session.Session{ID: id, Kind: session.KindAPI, UserID: "user-1"}
+	return &session.Session{ID: id, Scheme: session.SchemeBearer, UserID: "user-1"}
 }
 
 func serveBearer(m *mockSessions, r *http.Request) *httptest.ResponseRecorder {
@@ -55,7 +55,7 @@ func TestRequireSignInBearer(t *testing.T) {
 			"unknown or expired": func(m *mockSessions) { m.On("Find", "token").Return(nil, session.ErrNotFound) },
 			"a browser session":  func(m *mockSessions) { m.On("Find", "token").Return(signedIn("id"), nil) },
 			"not signed in": func(m *mockSessions) {
-				m.On("Find", "token").Return(&session.Session{ID: "id", Kind: session.KindAPI}, nil)
+				m.On("Find", "token").Return(&session.Session{ID: "id", Scheme: session.SchemeBearer}, nil)
 			},
 		} {
 			t.Run(name, func(t *testing.T) {

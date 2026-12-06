@@ -70,7 +70,7 @@ func (h *Handler) authenticateBearer(r *http.Request, token string) (any, error)
 	if err != nil {
 		return nil, internalError(r, fmt.Errorf("loading session: %w", err))
 	}
-	if sess.Kind != session.KindAPI || !sess.SignedIn() {
+	if sess.Scheme != session.SchemeBearer || !sess.SignedIn() {
 		return nil, unauthenticated(challengeInvalidToken, "invalid token")
 	}
 	if err := h.touch(r, sess); err != nil {

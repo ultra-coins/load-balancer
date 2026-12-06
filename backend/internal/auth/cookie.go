@@ -26,7 +26,7 @@ func (h *Handler) find(r *http.Request) (*session.Session, error) {
 		return nil, nil
 	}
 	s, err := h.sessions.Find(c.Value)
-	if errors.Is(err, session.ErrNotFound) || (err == nil && s.Kind == session.KindAPI) {
+	if errors.Is(err, session.ErrNotFound) || (err == nil && s.Scheme == session.SchemeBearer) {
 		return nil, nil
 	}
 	return s, err

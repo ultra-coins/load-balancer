@@ -53,7 +53,7 @@ func (h *Handler) StartAPISession(ctx context.Context, idToken string) (token st
 // must be an API session.
 func (h *Handler) EndAPISession(ctx context.Context) error {
 	p := FromContext(ctx)
-	if p.Session.Kind != session.KindAPI {
+	if p.Session.Scheme != session.SchemeBearer {
 		return ErrNotAPISession
 	}
 	if err := h.sessions.SignOut(p.Session); err != nil {
