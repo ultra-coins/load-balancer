@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - onepassworditem.yaml
   - postgres-client.yaml
+  - xds-tls.yaml
   - admin.yaml
   - xds.yaml
   - envoy.yaml

@@ -17,6 +17,12 @@ services:
       context: ./backend
       target: xds
     env_file: .env
+    environment:
+      XDS_TLS_CERT_FILE: /certs/xds.crt
+      XDS_TLS_KEY_FILE: /certs/xds.key
+      XDS_TLS_CLIENT_CA_FILE: /certs/ca.crt
+    volumes:
+      - ./certs:/certs:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -25,6 +31,9 @@ services:
     command: ["-c", "/etc/envoy/envoy.yaml"]
     volumes:
       - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./envoy/sds-client-cert.yaml:/etc/envoy/sds-client-cert.yaml:ro
+      - ./envoy/sds-ca.yaml:/etc/envoy/sds-ca.yaml:ro
+      - ./certs:/etc/envoy/certs:ro
     ports:
       - "9901:9901"
       - "10000:10000"

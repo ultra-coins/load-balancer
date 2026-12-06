@@ -37,6 +37,13 @@ spec:
             # ドメインは <name>-<id>.<XDS_HOST_SUFFIX> で配信する。envoy.yaml の HTTPRoute の hostnames と合わせること
             - name: XDS_HOST_SUFFIX
               value: lb-stg.ultra-coins.net
+            # envoy との mTLS(xds-tls.yaml の Certificate)。クライアント証明書は ca.crt の CA が発行したものだけを受け入れる
+            - name: XDS_TLS_CERT_FILE
+              value: /xds-tls/tls.crt
+            - name: XDS_TLS_KEY_FILE
+              value: /xds-tls/tls.key
+            - name: XDS_TLS_CLIENT_CA_FILE
+              value: /xds-tls/ca.crt
           securityContext:
             runAsUser: 65532
             runAsGroup: 65532
@@ -45,19 +52,25 @@ spec:
               drop: [ALL]
           ports:
             - containerPort: 18000
-          # 最初のスナップショットができたら Ready にする
+          # 最初のスナップショットができたら Ready にする(平文の health 専用ポート)
           readinessProbe:
             grpc:
-              port: 18000
+              port: 18001
             periodSeconds: 2
           volumeMounts:
             - name: postgres-client
               mountPath: /certs
               readOnly: true
+            - name: xds-tls
+              mountPath: /xds-tls
+              readOnly: true
       volumes:
         - name: postgres-client
           secret:
             secretName: load-balancer-postgres-client
+        - name: xds-tls
+          secret:
+            secretName: load-balancer-xds-tls
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

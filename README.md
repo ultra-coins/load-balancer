@@ -14,7 +14,8 @@
 | `deploy/` | Kubernetesのマニフェスト |
 | `proto/` | Protocol Buffers 定義 |
 | `web/` | フロントエンド |
-| `envoy/` | envoy の bootstrap（xds に接続して設定を受け取る） |
+| `envoy/` | envoy の bootstrap（mTLS で xds に接続して設定を受け取る） |
+| `scripts/` | 開発用の補助スクリプト |
 | `coredns/` | `*.lb.local` を envoy に向ける CoreDNS の設定 |
 | `dex-config.yaml` | OIDC プロバイダ dex の設定 |
 | `compose.yaml` | admin, xds, envoy, coredns, dex, postgres の構成 |
@@ -32,6 +33,7 @@ docker build --target xds backend
 
 | ターゲット | 内容 |
 | --- | --- |
+| `make certs` | xDS の mTLS 用の証明書を `certs/` に作る（初回の `docker compose up` の前に実行する） |
 | `make admin` / `make xds` | 該当サービスだけ再ビルドして再起動 |
 | `make test` | backend のテスト |
 | `make proto` | `backend/gen` を再生成 |

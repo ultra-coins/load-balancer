@@ -1,0 +1,79 @@
+# envoy と xds の mTLS 用の証明書。この namespace だけの CA を作り、xds のサーバー証明書と envoy のクライアント証明書をそこから発行する。
+# xds は envoy のクライアント証明書だけを、envoy は xds のサーバー証明書だけを信頼する。
+# CA は 10 年・鍵を変えず、更新されるのは末端の証明書だけにする。CA の入れ替えは手作業で計画する
+# このクラスタで発行を許可する CertificateRequestPolicy は infra の k8s/cert-request-policies にある。発行元の名前・CN・DNS 名・用途は合わせること
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: load-balancer-xds-selfsigned
+  namespace: load-balancer
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: load-balancer-xds-ca
+  namespace: load-balancer
+spec:
+  isCA: true
+  commonName: load-balancer-xds-ca
+  secretName: load-balancer-xds-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: load-balancer-xds-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: load-balancer-xds-ca
+  namespace: load-balancer
+spec:
+  ca:
+    secretName: load-balancer-xds-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: load-balancer-xds-tls
+  namespace: load-balancer
+spec:
+  commonName: load-balancer-xds
+  dnsNames:
+    - load-balancer-xds.load-balancer.svc.cluster.local
+  secretName: load-balancer-xds-tls
+  usages:
+    - server auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    name: load-balancer-xds-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: load-balancer-envoy-xds-client
+  namespace: load-balancer
+spec:
+  commonName: load-balancer-envoy
+  secretName: load-balancer-envoy-xds-client
+  usages:
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    name: load-balancer-xds-ca
+    kind: Issuer
+    group: cert-manager.io

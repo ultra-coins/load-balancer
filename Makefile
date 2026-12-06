@@ -1,6 +1,10 @@
-.PHONY: admin xds proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
+.PHONY: certs admin xds proto proto-check test migrate-diff migrate-check hosts-add hosts-remove
 
 HOSTS_MARK = \# load-balancer
+
+# Write the certificates of the xDS mTLS to certs/ unless they exist.
+certs:
+	scripts/gen-dev-certs.sh
 
 # Rebuild and restart only the admin service.
 admin:
@@ -9,7 +13,7 @@ admin:
 	docker compose up -d admin
 
 # Rebuild and restart only the xds service.
-xds:
+xds: certs
 	docker compose build xds
 	docker compose down xds
 	docker compose up -d xds

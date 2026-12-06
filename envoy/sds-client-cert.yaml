@@ -1,0 +1,6 @@
+resources:
+  - "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
+    name: client_cert
+    tls_certificate:
+      certificate_chain: { filename: /etc/envoy/certs/envoy.crt }
+      private_key: { filename: /etc/envoy/certs/envoy.key }

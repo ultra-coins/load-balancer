@@ -29,6 +29,23 @@ static_resources:
     - name: xds_cluster
       type: STRICT_DNS
       connect_timeout: 1s
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: xds
+          common_tls_context:
+            tls_params: { tls_minimum_protocol_version: TLSv1_3, tls_maximum_protocol_version: TLSv1_3 }
+            tls_certificate_sds_secret_configs:
+              - name: client_cert
+                sds_config:
+                  resource_api_version: V3
+                  path_config_source: { path: /etc/envoy/sds-client-cert.yaml }
+            validation_context_sds_secret_config:
+              name: xds_ca
+              sds_config:
+                resource_api_version: V3
+                path_config_source: { path: /etc/envoy/sds-ca.yaml }
       typed_extension_protocol_options:
         envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
           "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
