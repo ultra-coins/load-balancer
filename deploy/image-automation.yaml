@@ -7,10 +7,8 @@ metadata:
   name: admin
   namespace: load-balancer
 spec:
-  image: ghcr.io/appare45/load-balancer-admin
+  image: ghcr.io/ultra-coins/load-balancer-admin
   interval: 5m
-  secretRef:
-    name: load-balancer-ghcr
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -34,10 +32,8 @@ metadata:
   name: xds
   namespace: load-balancer
 spec:
-  image: ghcr.io/appare45/load-balancer-xds
+  image: ghcr.io/ultra-coins/load-balancer-xds
   interval: 5m
-  secretRef:
-    name: load-balancer-ghcr
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -61,10 +57,8 @@ metadata:
   name: migrate
   namespace: load-balancer
 spec:
-  image: ghcr.io/appare45/load-balancer-migrate
+  image: ghcr.io/ultra-coins/load-balancer-migrate
   interval: 5m
-  secretRef:
-    name: load-balancer-ghcr
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
