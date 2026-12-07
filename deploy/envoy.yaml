@@ -110,8 +110,6 @@ spec:
           labelSelector:
             matchLabels:
               app: load-balancer-envoy
-      imagePullSecrets:
-        - name: load-balancer-ghcr
       securityContext:
         runAsNonRoot: true
         seccompProfile:

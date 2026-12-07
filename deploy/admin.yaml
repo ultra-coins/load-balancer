@@ -15,8 +15,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      imagePullSecrets:
-        - name: load-balancer-ghcr
       # dex.dev3.appare45.com を envoy-gateway の LB VIP に解決する。VIP は infra の base/argocd/argocd.yaml と合わせること
       hostAliases:
         - ip: "192.168.30.2"
@@ -34,7 +32,7 @@ spec:
       # スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
-          image: ghcr.io/appare45/load-balancer-migrate:latest@sha256:c1cb6aece9459a3fbfaae4c1a11fa91d91edbe5a5eda9069422adc04ded9da45 # {"$imagepolicy": "load-balancer:migrate"}
+          image: ghcr.io/ultra-coins/load-balancer-migrate:latest # {"$imagepolicy": "load-balancer:migrate"}
           args:
             - migrate
             - apply
@@ -65,7 +63,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: admin
-          image: ghcr.io/appare45/load-balancer-admin:latest@sha256:541ad5293e6e2567f0c6e74062a6e4766549d4962827a9d1af6aa5b3db42f952 # {"$imagepolicy": "load-balancer:admin"}
+          image: ghcr.io/ultra-coins/load-balancer-admin:latest # {"$imagepolicy": "load-balancer:admin"}
           env:
             # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN

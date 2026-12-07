@@ -18,15 +18,13 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      imagePullSecrets:
-        - name: load-balancer-ghcr
       securityContext:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: xds
-          image: ghcr.io/appare45/load-balancer-xds:latest@sha256:0d597f5e951179ef58ebdfafa0415fe1dffd227e05fa3f40b79e38e26d9719e5 # {"$imagepolicy": "load-balancer:xds"}
+          image: ghcr.io/ultra-coins/load-balancer-xds:latest # {"$imagepolicy": "load-balancer:xds"}
           env:
             # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
