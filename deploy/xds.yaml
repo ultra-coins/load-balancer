@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: xds
-          image: ghcr.io/ultra-coins/load-balancer-xds:latest # {"$imagepolicy": "load-balancer:xds"}
+          image: ghcr.io/ultra-coins/load-balancer-xds:latest@sha256:a627ad1d563d82773f14c91b2acf3d869fb5ce2fcc5dd3047499d856a4677fdb # {"$imagepolicy": "load-balancer:xds"}
           env:
             # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN

@@ -32,7 +32,7 @@ spec:
       # スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
-          image: ghcr.io/ultra-coins/load-balancer-migrate:latest # {"$imagepolicy": "load-balancer:migrate"}
+          image: ghcr.io/ultra-coins/load-balancer-migrate:latest@sha256:fee4aa69bcb666358f0295743d5c5548f96af7f4053066dbbdc8a5a55272d7cc # {"$imagepolicy": "load-balancer:migrate"}
           args:
             - migrate
             - apply
@@ -63,7 +63,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: admin
-          image: ghcr.io/ultra-coins/load-balancer-admin:latest # {"$imagepolicy": "load-balancer:admin"}
+          image: ghcr.io/ultra-coins/load-balancer-admin:latest@sha256:4aedbcca8142e85df22186442a1752e71ff016732db1e153c4584be715b7faf8 # {"$imagepolicy": "load-balancer:admin"}
           env:
             # クライアント証明書(postgres-client.yaml の Certificate。CN がユーザー名)で認証する
             - name: DB_DSN
