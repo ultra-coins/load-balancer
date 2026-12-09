@@ -28,7 +28,7 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
-      # backend/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。
+      # servers/migrations(同梱したイメージ)を、admin の起動前に適用する(atlas migrate apply)。
       # スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate

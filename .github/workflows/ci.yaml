@@ -8,9 +8,6 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     # The store tests run against this postgres.
     services:
       postgres:
@@ -33,33 +30,30 @@ jobs:
       - uses: actions/setup-go@v7
         id: setup-go
         with:
-          go-version-file: backend/go.mod
+          go-version-file: go.mod
           cache: false
       - uses: actions/cache@v6
         with:
           path: |
             ${{ steps.setup-go.outputs.GOCACHE }}
             ${{ steps.setup-go.outputs.GOMODCACHE }}
-          key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}
           restore-keys: go-${{ runner.os }}-
       - uses: ariga/setup-atlas@v0
       - name: Create the Atlas dev database
         run: psql "postgres://admin:password@localhost:5432/test" -c "CREATE DATABASE atlas_dev"
       - name: Check migrations
-        working-directory: .
         env:
           ATLAS_ENV: ci
         run: make migrate-check
       - name: Check generated code
-        working-directory: .
         run: make proto-check
       - name: Migrate
         run: >-
           atlas migrate apply
-          --dir file://migrations
+          --dir file://servers/migrations
           --url "postgres://admin:password@localhost:5432/test?sslmode=disable"
       - name: Build
         run: go build ./...
       - name: Test
-        working-directory: .
         run: make test

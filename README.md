@@ -4,13 +4,15 @@
 
 | パス | 内容 |
 | --- | --- |
-| `backend/` | Go のバックエンド（単一モジュール） |
-| `backend/cmd/admin` | 管理 API サーバー（ConnectRPC、OIDC 認証、PostgreSQL） |
-| `backend/cmd/xds` | envoy に設定を配る xDS コントロールプレーン |
-| `backend/cmd/atlas-loader` | Atlas が移行先とするスキーマを出力する |
-| `backend/internal/` | admin の実装（auth, session, store, web など） |
-| `backend/gen/` | `proto/` から生成したコード（`make proto`） |
-| `backend/migrations/` | Atlas のマイグレーション（`make migrate-diff`） |
+| `go.mod` | Go のモジュール（`github.com/ultra-coins/load-balancer`、単一モジュール） |
+| `servers/cmd/admin` | 管理 API サーバー（ConnectRPC、OIDC 認証、PostgreSQL） |
+| `servers/cmd/xds` | envoy に設定を配る xDS コントロールプレーン |
+| `servers/cmd/atlas-loader` | Atlas が移行先とするスキーマを出力する |
+| `servers/internal/` | サーバーの実装（auth, session, store, web など） |
+| `servers/migrations/` | Atlas のマイグレーション（`make migrate-diff`） |
+| `clients/cmd/cli` | admin API を操作する CLI（`lbctl`） |
+| `clients/internal/` | CLI の実装（OIDC ログイン、認証情報、API クライアント） |
+| `gen/` | `proto/` から生成したコード（`make proto`） |
 | `deploy/` | Kubernetesのマニフェスト |
 | `proto/` | Protocol Buffers 定義 |
 | `web/` | フロントエンド |
@@ -22,11 +24,11 @@
 
 ## Docker イメージ
 
-`backend/Dockerfile` はターゲットでコマンドを切り替える。
+`servers/Dockerfile` はターゲットでコマンドを切り替える。
 
 ```sh
-docker build --target admin backend
-docker build --target xds backend
+docker build -f servers/Dockerfile --target admin .
+docker build -f servers/Dockerfile --target xds .
 ```
 
 ## 主な make ターゲット
@@ -35,8 +37,8 @@ docker build --target xds backend
 | --- | --- |
 | `make certs` | xDS の mTLS 用の証明書を `certs/` に作る（初回の `docker compose up` の前に実行する） |
 | `make admin` / `make xds` | 該当サービスだけ再ビルドして再起動 |
-| `make test` | backend のテスト |
-| `make proto` | `backend/gen` を再生成 |
+| `make test` | テスト |
+| `make proto` | `gen` を再生成 |
 | `make migrate-diff NAME=<name>` | GORM モデルの変更からマイグレーションを作る |
 
 ## ローカルでの開発

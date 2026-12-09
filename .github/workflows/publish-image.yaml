@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: cache-mount
-          key: cache-mount-${{ matrix.target }}-${{ hashFiles('backend/go.sum') }}
+          key: cache-mount-${{ matrix.target }}-${{ hashFiles('go.sum') }}
           restore-keys: cache-mount-${{ matrix.target }}-
       - uses: reproducible-containers/buildkit-cache-dance@v3
         with:
@@ -51,7 +51,8 @@ jobs:
             type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
       - uses: docker/build-push-action@v7
         with:
-          context: backend
+          context: .
+          file: servers/Dockerfile
           target: ${{ matrix.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}

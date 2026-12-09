@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package admin.v1;
 
-option go_package = "github.com/appare45/load-balancer/gen/admin/v1;adminv1";
+option go_package = "github.com/ultra-coins/load-balancer/gen/admin/v1;adminv1";
 
 message Route {
   string id = 1;
