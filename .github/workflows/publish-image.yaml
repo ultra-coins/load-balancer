@@ -54,7 +54,8 @@ jobs:
           context: .
           file: servers/Dockerfile
           target: ${{ matrix.target }}
-          push: true
+          outputs: type=registry,rewrite-timestamp=true
+          build-args: SOURCE_DATE_EPOCH=0
           tags: ${{ steps.meta.outputs.tags }}
           provenance: false
           cache-from: type=gha,scope=${{ matrix.target }}
