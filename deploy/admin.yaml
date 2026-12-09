@@ -32,7 +32,7 @@ spec:
       # スキーマの変更は、古いコードでも動く形にすること
       initContainers:
         - name: migrate
-          image: ghcr.io/ultra-coins/load-balancer-migrate:latest@sha256:fee4aa69bcb666358f0295743d5c5548f96af7f4053066dbbdc8a5a55272d7cc # {"$imagepolicy": "load-balancer:migrate"}
+          image: ghcr.io/ultra-coins/load-balancer-migrate:latest@sha256:d39dcdcacf95b04f3315e4b9e63cf50db611179648d614d980373eee61263d9e # {"$imagepolicy": "load-balancer:migrate"}
           args:
             - migrate
             - apply
