@@ -83,6 +83,7 @@ metadata:
   namespace: load-balancer
 spec:
   interval: 10m
+  policyChangeDelay: 1m
   sourceRef:
     kind: GitRepository
     name: load-balancer
