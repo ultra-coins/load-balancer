@@ -1,21 +1,25 @@
-name: Publish image
+name: Publish images
 
 on:
-  workflow_call:
-    inputs:
-      target:
-        description: servers/Dockerfile のビルドターゲット
-        required: true
-        type: string
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 jobs:
   publish:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        target: [admin, xds, migrate]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - id: buildx
         uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -27,8 +31,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: cache-mount
-          key: cache-mount-${{ inputs.target }}-${{ hashFiles('go.sum') }}
-          restore-keys: cache-mount-${{ inputs.target }}-
+          key: cache-mount-${{ matrix.target }}-${{ hashFiles('go.sum') }}
+          restore-keys: cache-mount-${{ matrix.target }}-
       - uses: reproducible-containers/buildkit-cache-dance@v3
         with:
           builder: ${{ steps.buildx.outputs.name }}
@@ -41,17 +45,17 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}-${{ inputs.target }}
+          images: ghcr.io/${{ github.repository }}-${{ matrix.target }}
           tags: |
             type=raw,value=latest
-            type=raw,value=sha-${{ github.sha }}
+            type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: servers/Dockerfile
-          target: ${{ inputs.target }}
+          target: ${{ matrix.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ inputs.target }}
-          cache-to: type=gha,mode=max,scope=${{ inputs.target }}
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
