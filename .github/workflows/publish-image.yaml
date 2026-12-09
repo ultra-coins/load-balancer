@@ -7,15 +7,45 @@ on:
     branches: [main]
 
 jobs:
-  publish:
+  changes:
     if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.diff.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.workflow_run.before }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          base="$BEFORE"
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$HEAD^"
+          fi
+          changed=$(git diff --name-only "$base" "$HEAD")
+          targets=()
+          if echo "$changed" | grep -qE '^(servers/|gen/|go\.mod$|go\.sum$)'; then
+            targets+=(admin xds)
+          fi
+          if echo "$changed" | grep -qE '^servers/(migrations/|Dockerfile$)'; then
+            targets+=(migrate)
+          fi
+          echo "targets=$(printf '%s\n' "${targets[@]}" | sort -u | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: changes
+    if: needs.changes.outputs.targets != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     strategy:
       matrix:
-        target: [admin, xds, migrate]
+        target: ${{ fromJSON(needs.changes.outputs.targets) }}
     steps:
       - uses: actions/checkout@v7
         with:
