@@ -34,7 +34,7 @@ jobs:
           if echo "$changed" | grep -qE '^servers/(migrations/|Dockerfile$)'; then
             targets+=(migrate)
           fi
-          echo "targets=$(printf '%s\n' "${targets[@]}" | sort -u | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+          echo "targets=$(jq -nc '$ARGS.positional' --args "${targets[@]}")" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: changes
